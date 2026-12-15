@@ -64,7 +64,7 @@ namespace SandalBot {
 
 		// If number of kings of either side isn't one, illegal board position
 		if (pieceCount[W_KING] != 1 || pieceCount[B_KING] != 1) {
-			assert(false, "Illegal number of kings");
+			assert(false && "Illegal number of kings");
 			loadPosition(FEN::startpos);
 			return;
 		}
