@@ -96,7 +96,7 @@ namespace SandalBot {
 		FEN += to_string(board->state->fiftyMoveCounter);
 		// Append full move counter
 		FEN += ' ';
-		FEN += to_string((board->moveCounter() / 2) + 1);
+		FEN += to_string(board->moveCounter() + 1);
 
 		return FEN;
 	}
