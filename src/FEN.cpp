@@ -96,7 +96,7 @@ namespace SandalBot {
 		FEN += to_string(board->state->fiftyMoveCounter);
 		// Append full move counter
 		FEN += ' ';
-		FEN += to_string(board->moveCounter() + 1);
+		FEN += to_string(1 + (board->moveCounter() - (board->sideToMove() == BLACK)) / 2);
 
 		return FEN;
 	}
@@ -187,7 +187,7 @@ namespace SandalBot {
 		}
 		// Fullmove number
 		if (sections.size() > 5) {
-			newInfo.moveCount = stoi(sections[5]);
+			newInfo.moveCount = std::max(2 * (stoi(sections[5]) - 1), 0) + newInfo.sideToMove == BLACK;
 		}
 
 		return newInfo;
