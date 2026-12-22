@@ -73,7 +73,7 @@ namespace SandalBot {
 		static int ttToEval(int eval, int16_t ply);
 		static int evalToTT(int eval, int16_t ply);
 	private:		
-		static constexpr std::size_t defaultSizeMB = 1024;
+		static constexpr std::size_t defaultSizeMB = 64;
 		Entry* table{ nullptr };
 
 		std::size_t size{};

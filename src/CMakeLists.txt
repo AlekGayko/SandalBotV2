@@ -1,22 +1,26 @@
 file(GLOB SOURCES *.cpp)
 file(GLOB_RECURSE HEADERS ${PROJECT_SOURCE_DIR}/include/${PROJECT_NAME}/*.h)
 
-include_directories(${PROJECT_SOURCE_DIR}/include/${PROJECT_NAME})
+if(MSVC)
+    add_compile_options(/W3)
+else()
+    add_compile_options(-Wall -march=native -O3)
+endif()
 
 add_executable(${PROJECT_NAME}
     ${SOURCES}
     ${HEADERS}
 )
 
-source_group("Source Files" ${PROJECT_SOURCE_DIR} FILES ${SOURCES})
-source_group("Header Files" ${PROJECT_SOURCE_DIR} FILES ${HEADERS})
+target_include_directories(${PROJECT_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/include/${PROJECT_NAME})
 
-target_compile_options(${PROJECT_NAME} PRIVATE -Wall -march=native -O3)
+source_group("Source Files" FILES ${SOURCES})
+source_group("Header Files" FILES ${HEADERS})
 
 if(BUILD_TESTING OR BUILD_BENCHMARKS)
     file(GLOB LIB_SOURCES *.cpp)
 
     list(REMOVE_ITEM LIB_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/Main.cpp")
     add_library(${PROJECT_NAME}lib STATIC ${LIB_SOURCES})
-    target_compile_options(${PROJECT_NAME}lib PRIVATE -Wall -march=native -O3)
+    target_include_directories(${PROJECT_NAME}lib PUBLIC ${PROJECT_SOURCE_DIR}/include/${PROJECT_NAME})
 endif()
