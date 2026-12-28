@@ -4,10 +4,8 @@ include(
     ${PROJECT_SOURCE_DIR}/vcpkg/scripts/buildsystems/vcpkg.cmake
 )
 include(GoogleTest)
-include_directories(
-    ${PROJECT_SOURCE_DIR}/include/${PROJECT_NAME}    
-    ${PROJECT_SOURCE_DIR}/build/src
-)
+
+target_include_directories(${PROJECT_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/include/${PROJECT_NAME} ${PROJECT_SOURCE_DIR}/build/src)
 
 add_executable(UnitTests ${TEST_SRC_FILES})
 

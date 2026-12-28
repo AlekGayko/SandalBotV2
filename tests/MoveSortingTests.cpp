@@ -5,6 +5,7 @@
 
 #include "InitGlobals.h"
 #include "Move.h"
+#include "MoveGen.h"
 #include "MoveOrderer.h"
 
 using namespace SandalBot;
@@ -43,7 +44,7 @@ TEST(MoveSorting, QuickSort) {
 	for (int size : moveSizes) {
 		generateMoves(moves, size);
 
-		MoveOrderer::quickSort(moves, 0, size);
+		MoveOrder::quickSort(moves, moves + size);
 		std::sort(moves, moves + size, [](MovePoint& mp1, MovePoint& mp2) { return mp1.value > mp2.value; });
 
 		checkSortedMoves(moves, size);
@@ -58,7 +59,7 @@ TEST(MoveSorting, BubbleSort) {
 	for (int size : moveSizes) {
 		generateMoves(moves, size);
 
-		MoveOrderer::bubbleSort(moves, size);
+		MoveOrder::bubbleSort(moves, moves + size);
 
 		checkSortedMoves(moves, size);
 	}
@@ -68,11 +69,11 @@ TEST(MoveSorting, InsertionSort) {
 	GlobalInit::SetUpTestSuite();
 	MovePoint moves[movesSize];
 	int moveSizes[]{ 5, 10, 20, 40, 60 };
-
+	PointValue pv = 1000;
 	for (int size : moveSizes) {
 		generateMoves(moves, size);
 
-		MoveOrderer::insertionSort(moves, size);
+		MoveOrder::insertionSort(moves, moves + size, pv);
 
 		checkSortedMoves(moves, size);
 	}
@@ -86,21 +87,7 @@ TEST(MoveSorting, SelectionSort) {
 	for (int size : moveSizes) {
 		generateMoves(moves, size);
 
-		MoveOrderer::selectionSort(moves, size);
-
-		checkSortedMoves(moves, size);
-	}
-}
-
-TEST(MoveSorting, MergeSort) {
-	GlobalInit::SetUpTestSuite();
-	MovePoint moves[movesSize];
-	int moveSizes[]{ 5, 10, 20, 40, 60 };
-
-	for (int size : moveSizes) {
-		generateMoves(moves, size);
-
-		MoveOrderer::mergeSort(moves, 0, size);
+		MoveOrder::selectionSort(moves, moves + size);
 
 		checkSortedMoves(moves, size);
 	}

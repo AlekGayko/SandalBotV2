@@ -15,7 +15,7 @@ using namespace std;
 namespace SandalBot::MoveOrder {
 
 	// Quicksort implementation which sorts moves array based on moveVals point system
-	static void quickSort(MovePoint* start, MovePoint* end) {
+	void quickSort(MovePoint* start, MovePoint* end) {
 		if (start >= end)
 			return;
 
@@ -39,7 +39,7 @@ namespace SandalBot::MoveOrder {
 		quickSort(pivot + 1, end);
 	}
 
-	static void bubbleSort(MovePoint* start, MovePoint* end) {
+	void bubbleSort(MovePoint* start, MovePoint* end) {
 		bool swapped{};
 		while (swapped) {
 			swapped = false;
@@ -52,7 +52,7 @@ namespace SandalBot::MoveOrder {
 		}
 	}
 
-	static void insertionSort(MovePoint* start, MovePoint* end, PointValue limit) {
+	void insertionSort(MovePoint* start, MovePoint* end, PointValue limit) {
 		for (auto sortedEnd{ start }, it{ start + 1 }; it != end; ++it) {
 			if (it->value >= limit) {
 				MovePoint tmp = *it, *it2;
@@ -65,7 +65,7 @@ namespace SandalBot::MoveOrder {
 		}
 	}
 
-	static void selectionSort(MovePoint* start, MovePoint* end) {
+	void selectionSort(MovePoint* start, MovePoint* end) {
 		auto maxElement{ start };
 
 		for (auto it{ start }; it != end - 1; ++it) {

@@ -115,6 +115,8 @@ namespace SandalBot {
 		SCORE_QUEEN = 900
 	};
 
+	using PointValue = int16_t;
+
 	constexpr Score pieceScores[PIECE_TYPE_NB] { SCORE_NULL, SCORE_PAWN, SCORE_KNIGHT, SCORE_BISHOP, SCORE_ROOK, SCORE_QUEEN, SCORE_NULL };
 
 	// Use operator overload macros from StockFish
