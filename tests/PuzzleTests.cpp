@@ -13,12 +13,16 @@
 
 using namespace SandalBot;
 
-std::string performPuzzleTest(std::string FEN, std::string correctMove, int moveTime) {
-	Bot* bot = new Bot();
-	bot->setPosition(FEN);
-	std::string bestMove = bot->generateMove(moveTime);
+std::string getBestMove(std::string FEN, int moveTime) {
+	Bot bot = Bot();
+	bot.setPosition(FEN);
+    std::optional<Move> move = bot.generateMove(moveTime);
 
-	delete bot;
+    if (!move.has_value()) {
+        return "";
+    }
+
+	std::string bestMove = move.value().uciStr();
 
 	return bestMove;
 }
@@ -35,7 +39,7 @@ TEST_P(PuzzleTest, FindBestMove) {
     std::vector<std::string> expectedLines = TestFileReader::readFile(expectedFileName);
     
     if (inputLines.size() != expectedLines.size()) {
-        ASSERT_FALSE(false);
+        FAIL();
     }
 
     std::stringstream ss;
@@ -54,7 +58,7 @@ TEST_P(PuzzleTest, FindBestMove) {
         ss >> bestMove;
         ss >> category;
 
-        std::string botMove = performPuzzleTest(FEN, bestMove, time);
+        std::string botMove = getBestMove(FEN, time);
 
         std::string errorMessage = "Expected: " + bestMove + ", Received: " + botMove;
 	    errorMessage += ", FEN: " + FEN + ", Description: " + category + ".";

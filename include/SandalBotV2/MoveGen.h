@@ -11,8 +11,6 @@
 
 namespace SandalBot {
 
-	using PointValue = int16_t;
-
 	// Struct holds a move and corresponding heuristic value
 	struct MovePoint {
 		PointValue value{ 0 };
