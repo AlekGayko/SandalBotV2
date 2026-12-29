@@ -73,7 +73,7 @@ namespace SandalBot {
 		mMoveCounter = newPos.moveCount;
 		mSideToMove = newPos.sideToMove;
 
-		BoardState newState = BoardState(NO_PIECE, enPassantSquare, cr, fiftyMoveCounter, 0ULL, Move{});
+		BoardState newState = BoardState(NO_PIECE, enPassantSquare, cr, fiftyMoveCounter, EMPTY_BITBOARD, Move{});
 		stateHistory.push(newState);
 		state = &stateHistory.back();
 		state->zobristHash = ZobristHash::hashBoard(this);
@@ -87,8 +87,8 @@ namespace SandalBot {
 
 	// Synchronise the board position with the bitboards
 	void Board::initBitboards() {
-		std::fill(typesBB, typesBB + int(PIECE_TYPE_NB), 0ULL);
-		std::fill(colorsBB, colorsBB + int(COLOR_NB), 0ULL);
+		std::fill(typesBB, typesBB + int(PIECE_TYPE_NB), EMPTY_BITBOARD);
+		std::fill(colorsBB, colorsBB + int(COLOR_NB), EMPTY_BITBOARD);
 
 		for (Square sq = START_SQUARE; sq < SQUARES_NB; ++sq) {
 			Piece piece = squares[sq];
@@ -381,14 +381,14 @@ namespace SandalBot {
 	template<Color Us>
 	inline Bitboard Board::sliderBlockers() {
 		Square kSq = kingSquares[Us];
-		Bitboard blockers = 0ULL;
-		state->pinners[~Us] = 0ULL;
+		Bitboard blockers = EMPTY_BITBOARD;
+		state->pinners[~Us] = EMPTY_BITBOARD;
 
-		Bitboard attackers = ((getMovementBoard<ROOK>(kSq, 0ULL) & pieces(ROOK, QUEEN))
-								| (getMovementBoard<BISHOP>(kSq, 0ULL) & pieces(BISHOP, QUEEN))) & colorsBB[~Us];
+		Bitboard attackers = ((getMovementBoard<ROOK>(kSq, EMPTY_BITBOARD) & pieces(ROOK, QUEEN))
+								| (getMovementBoard<BISHOP>(kSq, EMPTY_BITBOARD) & pieces(BISHOP, QUEEN))) & colorsBB[~Us];
 		Bitboard nonAttackers = typesBB[ALL_PIECES] & ~attackers & ~(1ULL << kSq);
 
-		while (attackers != 0ULL) {
+		while (!isEmpty(attackers)) {
 			Square sq = popLSB(attackers);
 			Bitboard pinBlockers = getLineBetweenBB(kSq, sq) & nonAttackers;
 
@@ -413,40 +413,47 @@ namespace SandalBot {
 		
 
 		state->checkSquares[PAWN] = getPawnAttackMoves(themKSq, ~mSideToMove);
-		state->checkSquares[KNIGHT] = getMovementBoard<KNIGHT>(themKSq, 0ULL);
+		state->checkSquares[KNIGHT] = getMovementBoard<KNIGHT>(themKSq, EMPTY_BITBOARD);
 		state->checkSquares[BISHOP] = getMovementBoard<BISHOP>(themKSq, typesBB[ALL_PIECES]);
 		state->checkSquares[ROOK] = getMovementBoard<ROOK>(themKSq, typesBB[ALL_PIECES]);
 		state->checkSquares[QUEEN] = state->checkSquares[BISHOP] | state->checkSquares[ROOK];
-		state->checkSquares[KING] = 0ULL;
+		state->checkSquares[KING] = EMPTY_BITBOARD;
 
-		state->checkBB = checkGiven ? threatsBB(kSq, mSideToMove) : 0ULL;
+		state->checkBB = checkGiven ? threatsBB(kSq, mSideToMove) : EMPTY_BITBOARD;
 	}
 
 	Bitboard Board::threatsBB(Square sq, Color color) const {
 		return colorsBB[~color] & (
 			   (getPawnAttackMoves(sq, color) & pieces(PAWN))
-			|  (getMovementBoard<KNIGHT>(sq, 0ULL) & pieces(KNIGHT))
+			|  (getMovementBoard<KNIGHT>(sq, EMPTY_BITBOARD) & pieces(KNIGHT))
 			|  (getMovementBoard<BISHOP>(sq, typesBB[ALL_PIECES]) & pieces(BISHOP, QUEEN))
 			|  (getMovementBoard<ROOK>(sq, typesBB[ALL_PIECES]) & pieces(ROOK, QUEEN))
-			|  (getMovementBoard<KING>(sq, 0ULL) & pieces(KING))
+			|  (getMovementBoard<KING>(sq, EMPTY_BITBOARD) & pieces(KING))
 		);
 	}
 
 	Bitboard Board::threatsBB(Square sq, Color color, Bitboard occupied) const {
 		return colorsBB[~color] & (
 			(getPawnAttackMoves(sq, color) & pieces(PAWN))
-			| (getMovementBoard<KNIGHT>(sq, 0ULL) & pieces(KNIGHT))
+			| (getMovementBoard<KNIGHT>(sq, EMPTY_BITBOARD) & pieces(KNIGHT))
 			| (getMovementBoard<BISHOP>(sq, occupied) & pieces(BISHOP, QUEEN))
 			| (getMovementBoard<ROOK>(sq, occupied) & pieces(ROOK, QUEEN))
-			| (getMovementBoard<KING>(sq, 0ULL) & pieces(KING))
+			| (getMovementBoard<KING>(sq, EMPTY_BITBOARD) & pieces(KING))
 		);
 	}
 
-	Bitboard Board::attacksBB(PieceType type, Color color) const {
-		Bitboard piecesBB = pieces() & sidePieces(color);
-		Bitboard attacks = 0ULL;
+	Bitboard Board::attacksBB(Color color, PieceType type) const {
+		if (type == NO_PIECE_TYPE) {
+			return (
+				attacksBB(color, KING) | attacksBB(color, PAWN) | attacksBB(color, KNIGHT)
+				| attacksBB(color, BISHOP) | attacksBB(color, ROOK) | attacksBB(color, QUEEN)
+			);
+		}
 
-		while (piecesBB != 0ULL) {
+		Bitboard piecesBB = pieces() & sidePieces(color);
+		Bitboard attacks = EMPTY_BITBOARD;
+
+		while (!isEmpty(piecesBB)) {
 			Square sq = popLSB(piecesBB);
 			Bitboard movement = getAttackBoard(sq, color, type, pieces());
 			movement &= ~colorsBB[color];
@@ -456,14 +463,7 @@ namespace SandalBot {
 
 		return attacks;
 	}
-
-	Bitboard Board::attacksBB(Color color) const {
-		return (
-			attacksBB(KING, color) | attacksBB(PAWN, color) | attacksBB(KNIGHT, color)
-			| attacksBB(BISHOP, color) | attacksBB(ROOK, color) | attacksBB(QUEEN, color)
-		);
-	}
-
+	
 	// Returns true if move (assumed pseudolegal) gives check
 	bool Board::givesCheck(Move move) const {
 		Square from = move.from();
@@ -496,7 +496,7 @@ namespace SandalBot {
 		case Move::Flag::CASTLE:
 		{
 			Square rookTo = rCastleTo(from, to);
-			return (getMovementBoard<ROOK>(rookTo, 0ULL) & (1ULL << kSq)) 
+			return (getMovementBoard<ROOK>(rookTo, EMPTY_BITBOARD) & (1ULL << kSq)) 
 				&& (getMovementBoard<ROOK>(rookTo, (typesBB[ALL_PIECES] & ~(1ULL << from)) | (1ULL << to)) & (1ULL << kSq));
 		}
 		default: // Promotion
@@ -556,7 +556,7 @@ namespace SandalBot {
 		case PAWN:
 			moveBB = (1ULL << (from + pawnPush(mSideToMove))) & ~pieces();
 			if (move.flag() == Move::Flag::PAWN_TWO_SQUARES) {
-				moveBB |= moveBB != 0ULL ? (1ULL << (from + pawnPush(mSideToMove) + pawnPush(mSideToMove))) & ~pieces() : 0ULL;
+				moveBB |= moveBB != EMPTY_BITBOARD ? (1ULL << (from + pawnPush(mSideToMove) + pawnPush(mSideToMove))) & ~pieces() : EMPTY_BITBOARD;
 			} 
 			// If en passant square and no en passant available
 			if (move.flag() == Move::Flag::EN_PASSANT && state->enPassantSquare == NONE_SQUARE) {
@@ -564,7 +564,7 @@ namespace SandalBot {
 			} 
 			// If en passant, there is en passant square available and pawn is able to travel there diagonally
 			else if (move.flag() == Move::Flag::EN_PASSANT && state->enPassantSquare != NONE_SQUARE 
-				&& (getPawnAttackMoves(from, mSideToMove) & (1ULL << state->enPassantSquare)) != 0ULL) {
+				&& !isEmpty(getPawnAttackMoves(from, mSideToMove) & (1ULL << state->enPassantSquare))) {
 				return true;
 			}
 			moveBB |= getPawnAttackMoves(from, mSideToMove) & sidePieces(~mSideToMove);

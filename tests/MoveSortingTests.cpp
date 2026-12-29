@@ -3,7 +3,6 @@
 
 #include <gtest/gtest.h>
 
-#include "InitGlobals.h"
 #include "Move.h"
 #include "MoveGen.h"
 #include "MoveOrderer.h"
@@ -37,7 +36,6 @@ void generateMoves(MovePoint moves[], int numMoves) {
 }
 
 TEST(MoveSorting, QuickSort) {
-	GlobalInit::SetUpTestSuite();
 	MovePoint moves[movesSize];
 	int moveSizes[]{ 5, 10, 20, 40, 60 };
 
@@ -52,7 +50,6 @@ TEST(MoveSorting, QuickSort) {
 }
 
 TEST(MoveSorting, BubbleSort) {
-	GlobalInit::SetUpTestSuite();
 	MovePoint moves[movesSize];
 	int moveSizes[]{ 5, 10, 20, 40, 60 };
 
@@ -66,7 +63,6 @@ TEST(MoveSorting, BubbleSort) {
 }
 
 TEST(MoveSorting, InsertionSort) {
-	GlobalInit::SetUpTestSuite();
 	MovePoint moves[movesSize];
 	int moveSizes[]{ 5, 10, 20, 40, 60 };
 	PointValue pv = 1000;
@@ -80,7 +76,6 @@ TEST(MoveSorting, InsertionSort) {
 }
 
 TEST(MoveSorting, SelectionSort) {
-	GlobalInit::SetUpTestSuite();
 	MovePoint moves[movesSize];
 	int moveSizes[]{ 5, 10, 20, 40, 60 };
 
@@ -94,7 +89,6 @@ TEST(MoveSorting, SelectionSort) {
 }
 
 TEST(MoveSorting, StdSort) {
-	GlobalInit::SetUpTestSuite();
 	MovePoint moves[movesSize];
 	int moveSizes[] { 5, 10, 20, 40, 60 };
 

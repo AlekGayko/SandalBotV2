@@ -11,6 +11,8 @@ namespace SandalBot {
 	using Bitboard = uint64_t;
 	using HashKey = uint64_t;
 
+	constexpr Bitboard EMPTY_BITBOARD = 0ULL;
+
 	constexpr int maxMoves{ 256 };
 
 	enum Color: int {

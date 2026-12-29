@@ -238,7 +238,7 @@ namespace SandalBot {
 		int bestScore = SCORE_NEGATIVE_INFINITY;
 
 		// Get best move (whether it be bestMove from iterative deepening or previous transpositions)
-		Move bestMove = depth == 0 ? std::move(this->bestMove) : Move();
+		Move bestMove = depth == 0 ? this->bestMove : Move();
 
 		// If position not in transposition table, reduce search depth
 		if (ttMove.isNull() && depth >= 8 && !board->checkBB()) {
@@ -254,10 +254,8 @@ namespace SandalBot {
 
 		while (!(move = moveGenerator.getMove()).isNull()) {
 			if (!board->legalMove(move)) {
-				moveNum++;
 				continue;
 			}
-
 			bool givesCheck = board->givesCheck(move);
 
 			int newDepth = depth - 1;
@@ -322,7 +320,7 @@ namespace SandalBot {
 
 		// If no moves, either checkmate or stalemate
 		if (moveNum == 0) {
-			if (board->checkBB() == 0ULL) {
+			if (isEmpty(board->checkBB())) {
 				bestScore = SCORE_DRAW;
 			} else {
 				bestScore = -checkmateScore(ss->ply);
@@ -330,7 +328,7 @@ namespace SandalBot {
 		}
 
 		// Store move
-		tTable.store(bestScore, bestDepth, ss->ply, bestScore >= beta ? LOWER_BOUND : !bestMove.isNull() ? EXACT : UPPER_BOUND, bestMove, board->state->zobristHash);
+		tTable.store(bestScore, bestDepth, ss->ply, bestScore >= beta ? LOWER_BOUND : (!bestMove.isNull() ? EXACT : UPPER_BOUND), bestMove, board->state->zobristHash);
 
 		return bestScore;
 	}
@@ -342,7 +340,7 @@ namespace SandalBot {
 		}
 
 		// Generate moves
-		uint64_t movesGenerated = 0ULL;
+		uint64_t movesGenerated = EMPTY_BITBOARD;
 
 		MoveGen moveGenerator = MoveGen(board);
 		Move move;
@@ -352,7 +350,7 @@ namespace SandalBot {
 			if (!board->legalMove(move)) {
 				continue;
 			}
-			uint64_t numMoves{ 0ULL }; // Tracks number of nodes found in perft
+			uint64_t numMoves{ EMPTY_BITBOARD }; // Tracks number of nodes found in perft
 			// Simulate move
 			board->makeMove(move, givesCheck);
 			numMoves += moveSearch(depth + 1, maxDepth);

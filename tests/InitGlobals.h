@@ -4,9 +4,9 @@
 
 #include "Init.h"
 
-class GlobalInit : public ::testing::Test {
+class GlobalInit : public testing::Environment {
 public:
-  static void SetUpTestSuite() {
+  void SetUp() override {
     SandalBot::initGlobals();
   }
 };

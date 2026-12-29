@@ -1,5 +1,4 @@
 #include "Magics.h"
-
 namespace SandalBot::BitMagics {
 
 	// Move Hashtables

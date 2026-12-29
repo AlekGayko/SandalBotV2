@@ -10,7 +10,7 @@ namespace SandalBot {
 	TranspositionTable::TranspositionTable(int sizeMB) {
 		this->size = (sizeMB * 1024ULL * 1024ULL) / sizeof(Entry);
 		this->table = new Entry[size];
-		this->slotsFilled = 0ULL;
+		this->slotsFilled = EMPTY_BITBOARD;
 	}
 
 	TranspositionTable& TranspositionTable::operator=(const TranspositionTable& other) {
@@ -38,7 +38,7 @@ namespace SandalBot {
 	void TranspositionTable::clear() {
 		if (table == nullptr)
 			return;
-		slotsFilled = 0ULL;
+		slotsFilled = EMPTY_BITBOARD;
 		delete[] table;
 		table = new Entry[size];
 	}

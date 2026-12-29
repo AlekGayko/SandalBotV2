@@ -21,8 +21,8 @@ namespace SandalBot {
 		// Check information
 		Bitboard checkSquares[PIECE_TYPE_NB];
 		Bitboard pinners[COLOR_NB];
-		Bitboard checkBlockers[COLOR_NB] { 0ULL, 0ULL };
-		Bitboard checkBB{ 0ULL };
+		Bitboard checkBlockers[COLOR_NB] { EMPTY_BITBOARD, EMPTY_BITBOARD };
+		Bitboard checkBB{ EMPTY_BITBOARD };
 
 		BoardState() = default;
 

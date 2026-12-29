@@ -20,8 +20,7 @@ namespace SandalBot {
 	enum Stage : int {
 		MAIN_TT, MAIN_CAPTURE_INIT, MAIN_CAPTURES, KILLERS, MAIN_QUIET_INIT, MAIN_QUIETS, MAIN_BAD_CAPTURES,
 		Q_TT, Q_CAPTURES_INIT, Q_CAPTURES, Q_CHECKS_INIT, Q_CHECKS, Q_BAD_CAPTURES,
-		EVASIONS_TT, EVASIONS_INIT, EVASION_MOVES,
-		VANILLA_INIT, VANILLA
+		EVASIONS_TT, EVASIONS_INIT, EVASION_MOVES
 	};
 
 	// MoveGen class generates all possible legalmoves in a given position
@@ -30,8 +29,7 @@ namespace SandalBot {
 			CAPTURES,
 			QUIETS,
 			EVASIONS,
-			QUIET_CHECKS,
-			ALL
+			QUIET_CHECKS
 		};
 	public:
 		MoveGen() = delete;
@@ -58,7 +56,9 @@ namespace SandalBot {
 		MoveGen(Board* board) : board(board) {
 			assert(board != nullptr);
 			ttMove = Move();
-			stage = board->checkBB() ? EVASIONS_INIT : VANILLA_INIT;
+			this->killerMoves[0] = Move();
+			this->killerMoves[1] = Move();
+			stage = board->checkBB() ? EVASIONS_TT : MAIN_TT;
 		}
 
 		MovePoint* begin() { return curr; }

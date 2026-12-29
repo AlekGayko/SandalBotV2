@@ -4,7 +4,6 @@
 
 #include "Board.h"
 #include "Bot.h"
-#include "InitGlobals.h"
 #include "Move.h"
 
 #include <iostream>
@@ -30,7 +29,6 @@ std::string getBestMove(std::string FEN, int moveTime) {
 class PuzzleTest : public ::testing::TestWithParam<std::string> {};
 
 TEST_P(PuzzleTest, FindBestMove) {
-    GlobalInit::SetUpTestSuite();
     std::string fileName = GetParam();
     std::string inputFileName = "puzzles/inputs/" + fileName;
     std::string expectedFileName = "puzzles/expected/" + fileName;

@@ -77,6 +77,10 @@ namespace SandalBot {
 		std::cout << std::endl;
 	}
 
+	inline bool isEmpty(Bitboard bitBoard) {
+		return bitBoard == EMPTY_BITBOARD;
+	}
+
 	// 'pops' the least significant bit from a bitboard and returns the index of that bit
 	inline Square popLSB(Bitboard& bitBoard) {
 		// index of LSB
