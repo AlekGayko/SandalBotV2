@@ -38,24 +38,21 @@ jobs:
         path: vcpkg/
         key: ${{ runner.os }}-vcpkg
 
-    # Build cache + on restore keys many files will 
-    # prevent compilation of source files
     - name: Build Cache
-      uses: actions/cache@v4
-      id: cache-check
+      uses: hendrikmuhs/ccache-action@v1.2
       with:
-        path: build/
-        key: ${{ runner.os }}-build-${{ hashFiles('src/**', 'tests/**', 'include/**', 'CMakeLists.txt') }}
-        restore-keys: ${{ runner.os }}-build-
+        key: ${{ runner.os }}-ccache
     
     - name: Setup Build
       run: >
         cmake -S . -B build -DBUILD_TESTING=ON 
         -DBUILD_BENCHMARKS=OFF -DCMAKE_BUILD_TYPE=Release
+        -DCMAKE_C_COMPILER_LAUNCHER=ccache
+        -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
     - name: Build Engine and Tests
       run: >
-        cmake --build build
+        cmake --build build --parallel
 
   unit_tests:
     needs: build
