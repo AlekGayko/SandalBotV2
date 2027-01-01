@@ -11,6 +11,8 @@ namespace SandalBot {
 	using Bitboard = uint64_t;
 	using HashKey = uint64_t;
 
+	constexpr Bitboard EMPTY_BITBOARD = 0ULL;
+
 	constexpr int maxMoves{ 256 };
 
 	enum Color: int {
@@ -272,8 +274,8 @@ namespace SandalBot {
 		return bool(c == WHITE ? cr & W_OOO : cr & B_OOO);
 	}
 
-	constexpr int checkmateScore(int depth) {
-		return SCORE_CHECKMATE - depth;
+	constexpr int checkmateScore(int ply) {
+		return SCORE_CHECKMATE - ply;
 	}
 
 	// Returns true if score is a checkmate score

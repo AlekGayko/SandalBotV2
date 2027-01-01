@@ -1,3 +1,4 @@
+#include "Bitboards.h"
 #include "MoveGen.h"
 #include "MoveOrderer.h"
 #include "PieceEvaluations.h"
@@ -25,6 +26,17 @@ namespace SandalBot {
 	constexpr PointValue rookSafeBonus{ 250 };
 	constexpr PointValue safeBonus{ 175 };
 
+	void MoveGen::addMove(Square from, Square to, Move::Flag flag) {
+		Move move = Move(from, to, flag);
+
+		if (move == ttMove)
+			return;
+		else if (stage == MAIN_QUIET_INIT
+			&& (move == killerMoves[0] || move == killerMoves[1]))
+			return;
+		(endMoves++)->move = std::move(move);
+	}
+
 	template <MoveGen::GenType Type>
 	void MoveGen::evaluateMoves() {
 		auto start{ curr };
@@ -34,9 +46,9 @@ namespace SandalBot {
 		if constexpr (Type == QUIETS) {
 			Color them = board->sideToMove();
 
-			attackedByPawn = board->attacksBB(PAWN, them);
-			attackedByMinor = board->attacksBB(KNIGHT, them) | board->attacksBB(BISHOP, them) | attackedByPawn;
-			attackedByRook = board->attacksBB(ROOK, them) | attackedByMinor;
+			attackedByPawn = board->attacksBB(them, PAWN);
+			attackedByMinor = board->attacksBB(them, KNIGHT) | board->attacksBB(them, BISHOP) | attackedByPawn;
+			attackedByRook = board->attacksBB(them, ROOK) | attackedByMinor;
 
 			// Own pieces attacked by pieces with lesser value
 			attackedAllies = (board->pieces(~them, QUEEN) & attackedByRook)
@@ -72,9 +84,9 @@ namespace SandalBot {
 				it->value += pieceScores[enemyPiece];
 			} else if constexpr (Type == QUIETS) {
 				it->value += (attackedAllies & (1ULL << from) ?
-					  (ownPiece == QUEEN && ((1ULL << to) & attackedByRook) == 0ULL ? queenSafeBonus : 
-					  (ownPiece == ROOK && ((1ULL << to) & attackedByMinor) == 0ULL) ? rookSafeBonus :
-					  ((1ULL << to) & attackedByMinor) == 0ULL ? safeBonus :	
+					  isEmpty(ownPiece == QUEEN && ((1ULL << to) & attackedByRook) ? queenSafeBonus : 
+					  (ownPiece == ROOK && isEmpty((1ULL << to) & attackedByMinor)) ? rookSafeBonus :
+					  isEmpty((1ULL << to) & attackedByMinor) ? safeBonus :	
 					  0) : 0);
 			} else if constexpr (Type == EVASIONS) {
 				if (enemyPiece != NO_PIECE) {
@@ -117,7 +129,6 @@ namespace SandalBot {
 		constexpr bool checking = MoveType == QUIET_CHECKS;
 		const Square kSq = board->kingSquares[Us];
 		Bitboard target = MoveType == CAPTURES ? board->sidePieces(~Us)
-									: MoveType == ALL ? ~board->sidePieces(Us)
 									: MoveType == EVASIONS ? (board->checkBB() | getLineBetweenBB(kSq, LSB(board->state->checkBB))) & ~board->sidePieces(Us)
 									: ~board->pieces(); // Quiets and quiet checks	
 
@@ -165,7 +176,8 @@ namespace SandalBot {
 			stage++;
 			goto start;
 		case MAIN_CAPTURES:
-			if (!(move = selectMove()).isNull() && move != killerMoves[0] && move != killerMoves[1]) {
+			if (!(move = selectMove()).isNull()) {
+				recentStage = stage;
 				return move;
 			} else {
 				stage++;
@@ -173,18 +185,23 @@ namespace SandalBot {
 			}
 		case Q_CAPTURES:
 			if (!(move = selectMove()).isNull()) {
+				recentStage = stage;
 				return move;
 			} else {
 				stage++;
 				goto start;
 			}
 		case KILLERS:
-			if (endKiller > currKiller && !(move = *(currKiller++)).isNull() && !board->isCapture(move) && board->pseudolegal(move)) {
-				return move;
-			} else {
-				stage++;
-				goto start;
+			while (currKiller < endKiller) {
+				move = *(currKiller++);
+				if (!move.isNull() && move != ttMove
+					&& !board->isCapture(move) && board->pseudolegal(move)) {
+					recentStage = KILLERS;
+					return move;
+				}
 			}
+			stage++;
+			goto start;
 		case MAIN_QUIET_INIT:
 			generate<QUIETS>();
 			evaluateMoves<QUIETS>();
@@ -192,16 +209,19 @@ namespace SandalBot {
 			stage++;
 			goto start;
 		case MAIN_QUIETS:
-			if (!(move = selectMove()).isNull())
+			if (!(move = selectMove()).isNull()) {
+				recentStage = stage;
 				return move;
-			else
+			} else {
 				stage++;
-			goto start;
+				goto start;
+			}
 		case Q_CHECKS_INIT:
 			generate<QUIET_CHECKS>();
 			stage++;
 			goto start;
 		case Q_CHECKS:
+			recentStage = stage;
 			move = selectMove();
 			return move;
 		case EVASIONS_INIT:
@@ -211,12 +231,7 @@ namespace SandalBot {
 			stage++;
 			goto start;
 		case EVASION_MOVES:
-			return selectMove();
-		case VANILLA_INIT:
-			generate<ALL>();
-			stage++;
-			goto start;
-		case VANILLA:
+			recentStage = stage;
 			return selectMove();
 		}
 		
@@ -227,7 +242,7 @@ namespace SandalBot {
 	void MoveGen::generateMoves(Bitboard target) {
 		Bitboard pieces = board->typesBB[Type] & board->colorsBB[Us];
 
-		while (pieces != 0ULL) {
+		while (!isEmpty(pieces)) {
 			Square from = popLSB(pieces);
 			Bitboard movementBB = getMovementBoard<Type>(from, board->typesBB[ALL_PIECES]) & target;
 
@@ -237,7 +252,7 @@ namespace SandalBot {
 				movementBB &= board->checkSquares(Type);
 			}
 
-			while (movementBB != 0ULL) {
+			while (!isEmpty(movementBB)) {
 				Square to = popLSB(movementBB);
 				addMove(from, to);
 			}
@@ -278,32 +293,33 @@ namespace SandalBot {
 				doublePushes &= shift<up + up>(discoverPawnsMask) | getPawnAttackMoves(kSq, ~Us);
 			}
 
-			while (singlePushes != 0ULL) {
+			while (!isEmpty(singlePushes)) {
 				Square to = popLSB(singlePushes);
 				addMove(to - up, to);
 			}
 
-			while (doublePushes != 0ULL) {
+			while (!isEmpty(doublePushes)) {
 				Square to = popLSB(doublePushes);
 				addMove(to - up - up, to, Move::Flag::PAWN_TWO_SQUARES);
 			}
 		}
 
-		if (promotingPawns) {
-			if constexpr (Type == CAPTURES) {
+		if (!isEmpty(promotingPawns)) {
+			if constexpr (Type == CAPTURES || Type == EVASIONS) {
 				Bitboard attackLeft = shift<upLeft>(promotingPawns) & them;
 				Bitboard attackRight = shift<upRight>(promotingPawns) & them;
 
-				while (attackLeft != 0ULL) {
+				while (!isEmpty(attackLeft)) {
 					Square to = popLSB(attackLeft);
 					promotionMoves(to - upLeft, to);
 				}
 
-				while (attackRight != 0ULL) {
+				while (!isEmpty(attackRight)) {
 					Square to = popLSB(attackRight);
 					promotionMoves(to - upRight, to);
 				}
-			} else {
+			}
+			if constexpr (Type != CAPTURES || Type == EVASIONS) {
 				Bitboard pushBB = shift<up>(promotingPawns) & emptySquares;
 
 				if constexpr (Type == EVASIONS) {
@@ -314,24 +330,23 @@ namespace SandalBot {
 					pushBB &= shift<up>(discoverPawnsMask) | getPawnAttackMoves(kSq, ~Us);
 				}
 
-				while (pushBB != 0ULL) {
+				while (!isEmpty(pushBB)) {
 					Square to = popLSB(pushBB);
 					promotionMoves(to - up, to);
 				}
 			}
-			
 		}
 
-		if constexpr (Type == CAPTURES || Type == EVASIONS || Type == ALL) {
+		if constexpr (Type == CAPTURES || Type == EVASIONS) {
 			Bitboard attackLeft = shift<upLeft>(normalPawns) & them;
 			Bitboard attackRight = shift<upRight>(normalPawns) & them;
 
-			while (attackLeft != 0ULL) {
+			while (!isEmpty(attackLeft)) {
 				Square to = popLSB(attackLeft);
 				addMove(to - upLeft, to);
 			}
 
-			while (attackRight != 0ULL) {
+			while (!isEmpty(attackRight)) {
 				Square to = popLSB(attackRight);
 				addMove(to - upRight, to);
 			}
@@ -344,7 +359,7 @@ namespace SandalBot {
 					return;
 				}
 
-				while (epPawns != 0ULL) {
+				while (!isEmpty(epPawns)) {
 					Square from = popLSB(epPawns);
 					addMove(from, board->state->enPassantSquare, Move::Flag::EN_PASSANT);
 				}
@@ -367,27 +382,31 @@ namespace SandalBot {
 		Square from = board->kingSquares[Us];
 
 		// Get king movement board
-		Bitboard moveBitboard = getMovementBoard<KING>(from, 0ULL) & target;
+		Bitboard moveBitboard = getMovementBoard<KING>(from, EMPTY_BITBOARD) & target;
 
 		// If quiet checking, limit movement to anywhere but line of sight to other king.
 		// If condition outside function demands kin must be blocking attack if checking.
 		if constexpr (QuietChecking) { 
-			moveBitboard &= getMovementBoard<QUEEN>(board->kingSquares[~Us], 0ULL) & ~getLineBB(board->kingSquares[~Us], from);
+			moveBitboard &= getMovementBoard<QUEEN>(board->kingSquares[~Us], EMPTY_BITBOARD) & ~getLineBB(board->kingSquares[~Us], from);
 		}
 
 		// Add all available moves
-		while (moveBitboard != 0ULL) {
+		while (!isEmpty(moveBitboard)) {
 			Square to = popLSB(moveBitboard);
 			addMove(from, to);
 		}
 
 		// If king can castle, generate moves
-		if ((Type == QUIETS || Type == ALL) && board->checkBB() == 0ULL && (crMask & board->state->cr) != NO_RIGHTS) {
-			if (canShortCastle(Us, board->state->cr) && (emptyShortCastleSQ[Us] & board->typesBB[ALL_PIECES]) == 0ULL) {
+		if (Type == QUIETS && isEmpty(board->checkBB()) && (crMask & board->state->cr) != NO_RIGHTS) {
+			if (from == (Us == WHITE ? E1 : E8) && canShortCastle(Us, board->state->cr)
+				&& board->squares[Us == WHITE ? H1 : H8] == makePiece(ROOK, Us)
+				&& isEmpty(emptyShortCastleSQ[Us] & board->typesBB[ALL_PIECES])) {
 				addMove(from, from + EAST + EAST, Move::Flag::CASTLE);
 			}
 
-			if (canLongCastle(Us, board->state->cr) && (emptyLongCastleSQ[Us] & board->typesBB[ALL_PIECES]) == 0ULL) {
+			if (from == (Us == WHITE ? E1 : E8) && canLongCastle(Us, board->state->cr)
+				&& board->squares[Us == WHITE ? A1 : A8] == makePiece(ROOK, Us)
+				&& isEmpty(emptyLongCastleSQ[Us] & board->typesBB[ALL_PIECES])) {
 				addMove(from, from + WEST + WEST, Move::Flag::CASTLE);
 			}
 		}

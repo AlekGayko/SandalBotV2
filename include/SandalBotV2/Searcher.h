@@ -67,7 +67,8 @@ namespace SandalBot {
 		static constexpr std::chrono::milliseconds searchWaitPeriod{ 100 }; // Sleep time for sleeping thread
 		static constexpr int maxDeepening{ 256 }; // Maximum iterative deepening depth
 		static constexpr int reduceExtensionCutoff{ 3 }; // Move array index where depth is reduced
-		static constexpr int maxExtensions{ 16 }; // Maximum number of extensions during search
+		static constexpr int maxExtensions{ 8 }; // Maximum number of forced/check extensions
+		static constexpr int maxQuiescenceDepth{ 8 }; // Prevent unbounded check-evasion sequences
 		static constexpr int bestLineSize{ maxDeepening + maxExtensions + 1 };
 
 		// Using min cannot be negated due to two complement range
@@ -85,11 +86,13 @@ namespace SandalBot {
 		Move currentMove{};
 		Move bestMove{};
 
+		void initSearchStack();
 		void iterativeSearch();
-		int negaMax(SearchStack* const ss, int alpha, int beta, int depth, int numExtensions);
+		int negaMax(SearchStack* const ss, int alpha, int beta, int depth, int numExtensions, bool pvNode);
 		uint64_t moveSearch(int depth, int maxDepth);
 		int quiescenceSearch(SearchStack* const ss, int alpha, int beta, int depth);
-		bool worthSearching(Move move, const bool isCheck, const int numExtensions);
+		int determineExtension(Move move, bool givesCheck, const int numExtensions) const;
+		int determineReduction(Move move, int depth, int moveNum, int extension, Stage stage) const;
 		void moveSleep(int moveTimeMs);
 		void generateBestLine(Move bestMove);
 		void enactBestLine(Move move);

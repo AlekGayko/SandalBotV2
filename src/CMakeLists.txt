@@ -2,9 +2,9 @@ file(GLOB SOURCES *.cpp)
 file(GLOB_RECURSE HEADERS ${PROJECT_SOURCE_DIR}/include/${PROJECT_NAME}/*.h)
 
 if(MSVC)
-    add_compile_options(/W3)
+    add_compile_options($<$<CONFIG:Release>:/W3>)
 else()
-    add_compile_options(-Wall -march=native -O3)
+    add_compile_options(-Wall -march=native $<$<CONFIG:Release>:-O3>)
 endif()
 
 add_executable(${PROJECT_NAME}

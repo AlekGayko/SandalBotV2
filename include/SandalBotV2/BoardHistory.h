@@ -12,8 +12,9 @@ namespace SandalBot {
 		BoardHistory();
 		~BoardHistory();
 		void push(HashKey value, bool reset);
-		void pop() { numBoards -= numBoards > 0 ? 1 : 0; }
+		void pop() { numBoards -= (numBoards > 0 ? 1 : 0); }
 		bool contains(const HashKey key) const;
+		bool isSearchRepetition(const HashKey key, int ply) const;
 		void clear();
 	private:
 		int historySize{ 1024 }; // Initial size

@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <iomanip>
 #include <iostream>
 #include <thread>
@@ -21,9 +22,13 @@ namespace SandalBot {
 		this->tTable = TranspositionTable();
 		this->bestLine = MoveLine(bestLineSize);
 
-		for (int i = 0; i < stack.size(); ++i) {
-			SearchStack& ss = stack[i];
-			ss.ply = i;
+		initSearchStack();
+	}
+
+	void Searcher::initSearchStack() {
+		for (size_t i = 0; i < stack.size(); ++i) {
+			stack[i] = SearchStack();
+			stack[i].ply = i;
 		}
 	}
 
@@ -47,7 +52,7 @@ namespace SandalBot {
 			auto start = chrono::high_resolution_clock::now();
 			stats = SearchStatistics();
 
-			int eval = negaMax(&stack[0], defaultAlpha, defaultBeta, depth, 0);
+			int eval = negaMax(&stack[0], defaultAlpha, defaultBeta, depth, 0, true);
 
 			auto end = chrono::high_resolution_clock::now();
 			chrono::duration<uint64_t, nano> duration = end - start;
@@ -69,8 +74,8 @@ namespace SandalBot {
 			if (cancelSearch.load()) {
 				break;
 			} 
-			// If checkmate has been found, stop search early
-			else if (isMateScore(eval)) {
+			// A mate in one cannot be improved by a deeper search.
+			else if (eval == checkmateScore(1)) {
 				searchCompleted.store(true);
 				searchStop.notify_all();
 				break;
@@ -96,43 +101,49 @@ namespace SandalBot {
 		}
 
 		// Check for threefold repetition
-		if (board->history.contains(board->state->zobristHash)) {
+		if (board->history.isSearchRepetition(board->state->zobristHash, ss->ply))
 			return SCORE_DRAW;
-		}
-		// Check for draw by insufficient material
-		else if (evaluator.insufficientMaterial()) {
+		if (board->state->fiftyMoveCounter >= 100)
 			return SCORE_DRAW;
-		}
 
 		// If position has been previously stored, use its evaluation
-		Entry* ttEntry = tTable.getEntry(board->state->zobristHash, ss->ttHit);
+		HashKey ttKey = board->state->zobristHash;
+		Entry* ttEntry = tTable.getEntry(ttKey, ss->ttHit);
 		Move ttMove = ss->ttHit ? ttEntry->move : Move();
-		int ttEval = TranspositionTable::ttToEval(ttEntry->eval, ss->ply);
+		int ttEval = TranspositionTable::ttToEval(ttEntry, alpha, beta, depth, ss->ply);
 
-		if (ss->ttHit 
-			&& (ttEntry->bound == EXACT 
-			|| (ttEntry->bound == UPPER_BOUND && ttEval <= alpha)
-			|| (ttEntry->bound == LOWER_BOUND && ttEval >= beta))) {
-			return ttEval;
+		if (ss->ttHit && ttEval != SCORE_NEGATIVE_INFINITY) {
+			// return ttEval;
 		}
 
-		int bestScore{ 0 };
 		Move bestMove = Move();
+		bool inCheck = !isEmpty(board->checkBB());
 
 		// Evaluate board
-		bestScore = evaluator.Evaluate(board);
+		int boardEval = evaluator.Evaluate(board);
 
-		// If evaluation is too good, cut search
-		if (bestScore >= beta) {
-			return beta;
+		// Check for draw by insufficient material
+		if (evaluator.insufficientMaterial(board))
+			return SCORE_DRAW;
+
+		if (depth <= -maxQuiescenceDepth || ss->ply >= int(stack.size()) - 1) {
+			return boardEval;
 		}
 
-		if (bestScore > alpha) {
-			alpha = bestScore;
+		if (!inCheck) {
+			// A checked side cannot stand pat because it must answer the check.
+			if (boardEval >= beta) {
+				return beta;
+			}
+
+			if (boardEval > alpha) {
+				alpha = boardEval;
+			}
 		}
 
-		MoveGen moveGenerator = MoveGen(board, Move(), depth);
+		MoveGen moveGenerator = MoveGen(board, ttMove);
 		Move move;
+		int numMoves = 0;
 
 		while (!(move = moveGenerator.getMove()).isNull()) {
 			if (!board->legalMove(move)) {
@@ -140,6 +151,16 @@ namespace SandalBot {
 			}
 
 			bool givesCheck = board->givesCheck(move);
+			bool quietCheckProbe = depth == 0 && givesCheck;
+			if (moveGenerator.getStage() == Q_CHECKS && !quietCheckProbe) {
+				break;
+			}
+
+			if (!inCheck && !board->isCapture(move) && !move.isPromotion()) {
+				continue;
+			}
+
+			numMoves++;
 
 			// Make move
 			board->makeMove(move, givesCheck);
@@ -149,49 +170,57 @@ namespace SandalBot {
 			board->unMakeMove();
 
 			// If search cancelled, dont store move and return
-			if (cancelSearch)
+			if (cancelSearch) {
 				return SCORE_NULL;
+			}
 
-			if (score > bestScore) {
-				bestScore = score;
+			if (score > alpha) {
+				alpha = score;
 				bestMove = move;
-				// Update best bestScore
-				if (bestScore > alpha) {
-					alpha = bestScore;
-				}
 			}
 			// If move is too good, return premateruely
-			if (bestScore >= beta) {
-				bestScore = beta;
-				break;
+			if (score >= beta) {
+				return beta;
 			}
-
 		}
 
-		// Store move
-		tTable.store(bestScore, depth, ss->ply, bestScore >= beta ? LOWER_BOUND : !bestMove.isNull() ? EXACT : UPPER_BOUND, bestMove, board->state->zobristHash);
+		if (inCheck && numMoves == 0) {
+			return -checkmateScore(ss->ply);
+		}
 
-		return bestScore;
+
+		return alpha;
 	}
 
 	// Negamax recursively searches future positions using alpha-beta pruning and
 	// several heuristics to reduce search space
-	int Searcher::negaMax(SearchStack* const ss, int alpha, int beta, int depth, int numExtensions) {
+	int Searcher::negaMax(SearchStack* const ss, int alpha, int beta, int depth, int numExtensions, bool pvNode) {
 		stats.nNodes++;
 		if (cancelSearch) {
 			return SCORE_NULL;
 		}
 
-		if (depth > 0) {
-			// Check for threefold repetition
-			// If depth == 0 is included, it will provide move a8a8 since bot uses two fold repetition
-			if (board->history.contains(board->state->zobristHash)) {
+		// If maximum depth is achieved, perform quiescence search
+		if (depth <= 0) {
+			if (ss->ply > stats.seldepth)
+				stats.seldepth = ss->ply;
+			return quiescenceSearch(ss, alpha, beta, 0);
+		}
+
+		HashKey ttKey = board->state->zobristHash;
+		Entry* ttEntry = tTable.getEntry(ttKey, ss->ttHit);
+		Move ttMove = ss->ttHit ? ttEntry->move : Move();
+		int ttEval = TranspositionTable::ttToEval(ttEntry, alpha, beta, depth, ss->ply);
+
+		if (ss->ply > 0) {
+			// A repeated position within the search is a cycle; game history still requires three occurrences.
+			if (board->history.isSearchRepetition(board->state->zobristHash, ss->ply)) {
 				return SCORE_DRAW;
 			}
 			// Check for fifty move rule
 			else if (board->state->fiftyMoveCounter >= 100) {
 				return SCORE_DRAW;
-			} else if (evaluator.insufficientMaterial()) {
+			} else if (evaluator.insufficientMaterial(board)) {
 				return SCORE_DRAW;
 			}
 
@@ -201,138 +230,116 @@ namespace SandalBot {
 			if (alpha >= beta) {
 				return alpha;
 			}
-		}
 
-		Entry* ttEntry = tTable.getEntry(board->state->zobristHash, ss->ttHit);
-		Move ttMove = ss->ttHit ? ttEntry->move : Move();
-		int ttEval = TranspositionTable::ttToEval(ttEntry->eval, ss->ply);
+			// If position found in transposition hash table, use previous evaluation
+			if (!pvNode && ss->ttHit && ttEval != SCORE_NEGATIVE_INFINITY) {
+				int tTableDepth = ttEntry->depth;
+				if (tTableDepth > stats.seldepth
+					&& tTableDepth != std::numeric_limits<int16_t>::lowest()) {
+					stats.seldepth = ss->ply + tTableDepth;
+				}
 
-		// If position found in transposition hash table, use previous evaluation
-		if (ss->ttHit && (ttEntry->depth >= depth || isMateScore(ttEntry->eval)) 
-			&& (ttEntry->bound == EXACT || (ttEntry->bound == UPPER_BOUND && ttEval <= alpha) 
-				|| (ttEntry->bound == LOWER_BOUND && ttEval >= beta))) {
-			int tTableDepth = ttEntry->depth;
-			if (tTableDepth > stats.seldepth && tTableDepth != -1) {
-				stats.seldepth = tTableDepth;
+				return ttEval;
 			}
-
-			if (ss->ply == 0) {
-				currentMove = ttMove;
-			}
-
-			return ttEval;
-		}
-		
-		// If maximum depth is achieved, perform quiescence search
-		if (depth <= 0) {
-			if (ss->ply > stats.seldepth) {
-				stats.seldepth = ss->ply;
-			}
-			return quiescenceSearch(ss, alpha, beta, depth);
 		}
 
 		//ss->staticEval = evaluator.Evaluate(board);
 
-		int score = 0;
-		int bestDepth = depth;
-		int bestScore = SCORE_NEGATIVE_INFINITY;
+		int score = SCORE_NEGATIVE_INFINITY;
 
 		// Get best move (whether it be bestMove from iterative deepening or previous transpositions)
-		Move bestMove = depth == 0 ? std::move(this->bestMove) : Move();
+		Move bestMove = depth == 0 ? this->bestMove : Move();
 
 		// If position not in transposition table, reduce search depth
 		if (ttMove.isNull() && depth >= 8 && !board->checkBB()) {
-			--depth;
+			// --depth;
 		}
 
-		MoveGen moveGenerator = MoveGen(board, &ss->kMove, ttMove, depth);
-
-		bool worthExtension = false;
+		MoveGen moveGenerator = MoveGen(board, &ss->kMove, ttMove);
+		NodeBound bound = UPPER_BOUND;
+		bool greaterAlpha = false;
 
 		Move move;
 		int moveNum = 0;
 
 		while (!(move = moveGenerator.getMove()).isNull()) {
 			if (!board->legalMove(move)) {
-				moveNum++;
 				continue;
 			}
+			moveNum++;
 
+			Stage moveStage = moveGenerator.getStage();
 			bool givesCheck = board->givesCheck(move);
 
 			int newDepth = depth - 1;
-			int extension = 0;
+			int extension = determineExtension(move, givesCheck, numExtensions);
+			// Consider depth reduction if not at root node and not in certain endgames
+			int reduction = ss->ply == 0
+				|| board->MMPieces[WHITE] + board->MMPieces[BLACK] <= 1
+				? 0
+				: determineReduction(move, newDepth, moveNum, extension, moveStage);
 
 			// Make move
 			board->makeMove(move, givesCheck);
-			bool fullSearch = true;
-			
-			worthExtension = worthSearching(move, givesCheck, numExtensions);
 
-			// Reduce depth for moves late in move order as they are unlikely to be good
-			if (moveNum >= 4 * reduceExtensionCutoff && depth >= 3 && !worthExtension) {
-				score = -negaMax(ss + 1, -beta, -alpha, newDepth - 2, numExtensions);
-				// If move is good do full search
-				fullSearch = score > alpha;
-			} else if (moveNum >= reduceExtensionCutoff && depth >= 2 && !worthExtension) {
-				score = -negaMax(ss + 1, -beta, -alpha, newDepth - 1, numExtensions);
-				// If move is good do full search
-				fullSearch = score > alpha;
+			if (moveNum == 1) {
+				score = -negaMax(ss + 1, -beta, -alpha, newDepth + extension,
+					numExtensions + extension, pvNode);
+			} else {
+				score = -negaMax(ss + 1, -alpha - 1, -alpha, newDepth + extension - reduction,
+					numExtensions + extension, false);
+				if (reduction && score > alpha)
+					score = -negaMax(ss + 1, -alpha - 1, -alpha, newDepth + extension,
+						numExtensions + extension, false);
+				if (pvNode && score > alpha && score < beta)
+					score = -negaMax(ss + 1, -beta, -alpha, newDepth + extension,
+						numExtensions + extension, true);
 			}
-			// If move is worth searching more, increase maxdepth for move
-			if (worthExtension) {
-				extension = 1;
-			}
-			// If reduced depth move is good, search it fully
-			if (fullSearch) {
-				newDepth += extension;
-				score = -negaMax(ss + 1, -beta, -alpha, newDepth, numExtensions + extension);
-			}
-
 			// Undo move
 			board->unMakeMove();
-
-			moveNum++;
 
 			// If search is cancelled, prevent processing move
 			if (cancelSearch)
 				return SCORE_NULL;
 
-			if (score > bestScore) {
-				bestScore = score;
-				bestDepth = newDepth;
+			if (score > alpha) {
 				bestMove = move;
-				if (score > alpha) {
-					alpha = score;
-					if (ss->ply == 0 && !cancelSearch) {
-						currentMove = move;
-					}
+				greaterAlpha = true;
+				bound = EXACT;
+				alpha = score;
+				if (ss->ply == 0 && !cancelSearch) {
+					currentMove = move;
 				}
 			}
 			
 
 			if (alpha >= beta) {
-				// Store position
-				bestScore = beta;
 				// Update killer moves
 				addKiller(ss, move);
-				break;
+				tTable.store(beta, depth, ss->ply, LOWER_BOUND, move, ttKey);
+				return beta;
 			}
 		}
 
 		// If no moves, either checkmate or stalemate
 		if (moveNum == 0) {
-			if (board->checkBB() == 0ULL) {
-				bestScore = SCORE_DRAW;
-			} else {
-				bestScore = -checkmateScore(ss->ply);
+			int eval = SCORE_NEGATIVE_INFINITY;
+			// Stalemate
+			if (isEmpty(board->checkBB())) {
+				eval = SCORE_DRAW;
 			}
+			// Checkmate
+			else {
+				eval = -checkmateScore(ss->ply);
+			}
+			tTable.store(eval, depth, ss->ply, EXACT, Move(), ttKey);
+			return eval;
 		}
 
 		// Store move
-		tTable.store(bestScore, bestDepth, ss->ply, bestScore >= beta ? LOWER_BOUND : !bestMove.isNull() ? EXACT : UPPER_BOUND, bestMove, board->state->zobristHash);
+		tTable.store(alpha, depth, ss->ply, bound, greaterAlpha ? bestMove : Move(), ttKey);
 
-		return bestScore;
+		return alpha;
 	}
 
 	// Movesearch purely searches using recursion. Used for perft command to test move generation
@@ -342,7 +349,7 @@ namespace SandalBot {
 		}
 
 		// Generate moves
-		uint64_t movesGenerated = 0ULL;
+		uint64_t movesGenerated = EMPTY_BITBOARD;
 
 		MoveGen moveGenerator = MoveGen(board);
 		Move move;
@@ -352,7 +359,7 @@ namespace SandalBot {
 			if (!board->legalMove(move)) {
 				continue;
 			}
-			uint64_t numMoves{ 0ULL }; // Tracks number of nodes found in perft
+			uint64_t numMoves{ EMPTY_BITBOARD }; // Tracks number of nodes found in perft
 			// Simulate move
 			board->makeMove(move, givesCheck);
 			numMoves += moveSearch(depth + 1, maxDepth);
@@ -435,8 +442,31 @@ namespace SandalBot {
 	}
 
 	// Determines whether move is worth extending search for
-	bool Searcher::worthSearching(Move move, const bool checkGiven, const int numExtensions) {
-		return (move.isPromotion() || checkGiven) && numExtensions < maxExtensions;
+	int Searcher::determineExtension(Move move, bool givesCheck, const int numExtensions) const {
+		if (numExtensions >= maxExtensions)
+			return 0;
+		else if (move.isPromotion())
+			return 1;
+		else if (givesCheck)
+			return 1;
+		else
+			return 0;
+	}
+
+	int Searcher::determineReduction(Move move, int depth, int moveNum, int extension, Stage stage) const {
+		if (depth < 3)
+			return 0;
+		else if (extension)
+			return 0;
+        else if (moveNum < reduceExtensionCutoff)
+			return 0;
+		int reduction = 0;
+		if (stage == MAIN_CAPTURES || stage == MAIN_TT || stage == EVASIONS_TT || move.isPromotion())
+			reduction = 0.2f + (std::log(depth) * std::log(moveNum)) / 3.35;
+		else {
+			reduction = 1.35f + (std::log(depth) * std::log(moveNum)) / 2.75;
+		}
+		return reduction;
 	}
 
 	// Generates best line

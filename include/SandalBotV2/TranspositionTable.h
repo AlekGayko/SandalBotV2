@@ -21,7 +21,7 @@ namespace SandalBot {
 	struct Entry {
 		HashKey hash{ 0ULL };
 		int eval{ 0 };
-		int16_t depth{ std::numeric_limits<int16_t>::max() };
+		int16_t depth{ std::numeric_limits<int16_t>::lowest() };
 		NodeBound bound{}; // Determines whether node was an exact, upper, or lower bound of evaluation
 		Move move{};
 		Entry() {}
@@ -70,7 +70,7 @@ namespace SandalBot {
 		void store(int eval, int16_t depth, int16_t ply, NodeBound nodeType, Move move, HashKey hashKey);
 		int lookup(int16_t depth, int16_t ply, int alpha, int beta, HashKey hashKey) const;
 		void clear();
-		static int ttToEval(int eval, int16_t ply);
+		static int ttToEval(Entry* entry, int alpha, int beta, int16_t depth, int16_t ply);
 		static int evalToTT(int eval, int16_t ply);
 	private:		
 		static constexpr std::size_t defaultSizeMB = 64;

@@ -20,8 +20,7 @@ namespace SandalBot {
 	enum Stage : int {
 		MAIN_TT, MAIN_CAPTURE_INIT, MAIN_CAPTURES, KILLERS, MAIN_QUIET_INIT, MAIN_QUIETS, MAIN_BAD_CAPTURES,
 		Q_TT, Q_CAPTURES_INIT, Q_CAPTURES, Q_CHECKS_INIT, Q_CHECKS, Q_BAD_CAPTURES,
-		EVASIONS_TT, EVASIONS_INIT, EVASION_MOVES,
-		VANILLA_INIT, VANILLA
+		EVASIONS_TT, EVASIONS_INIT, EVASION_MOVES
 	};
 
 	// MoveGen class generates all possible legalmoves in a given position
@@ -30,8 +29,7 @@ namespace SandalBot {
 			CAPTURES,
 			QUIETS,
 			EVASIONS,
-			QUIET_CHECKS,
-			ALL
+			QUIET_CHECKS
 		};
 	public:
 		MoveGen() = delete;
@@ -39,32 +37,38 @@ namespace SandalBot {
 		~MoveGen() = default;
 
 		// Main Search
-		MoveGen(Board* board, Killer* killerMoves, Move ttMove, int depth) : board(board), ttMove(ttMove), depth(depth) {
+		MoveGen(Board* board, Killer* killerMoves, Move ttMove) : board(board), ttMove(ttMove) {
 			assert(board != nullptr);
 			assert(killerMoves != nullptr);
 
-			this->killerMoves[0] = killerMoves[depth].moveA;
-			this->killerMoves[1] = killerMoves[depth].moveB;
+			this->killerMoves[0] = killerMoves->moveA;
+			this->killerMoves[1] = killerMoves->moveB;
 
 			stage = board->checkBB() ? EVASIONS_TT : MAIN_TT;
+			recentStage = stage;
 		}
 		// Q Search
-		MoveGen(Board* board, Move ttMove, int depth) : board(board), ttMove(ttMove), depth(depth) {
+		MoveGen(Board* board, Move ttMove) : board(board), ttMove(ttMove) {
 			assert(board != nullptr);
 			stage = board->checkBB() ? EVASIONS_TT : Q_TT;
+			recentStage = stage;
 		}
 
 		// Generic Move Generation
 		MoveGen(Board* board) : board(board) {
 			assert(board != nullptr);
 			ttMove = Move();
-			stage = board->checkBB() ? EVASIONS_INIT : VANILLA_INIT;
+			this->killerMoves[0] = Move();
+			this->killerMoves[1] = Move();
+			stage = board->checkBB() ? EVASIONS_TT : MAIN_TT;
+			recentStage = stage;
 		}
 
 		MovePoint* begin() { return curr; }
 		MovePoint* end() { return endMoves; }
 
 		Move getMove();
+		Stage getStage() const { return Stage(recentStage); }
 
 	private:
 		Board* board = nullptr;
@@ -74,8 +78,8 @@ namespace SandalBot {
 		Move ttMove;
 		MovePoint* curr{ moves }, * endMoves{ moves }, * badMoves{ moves };
 
+		int recentStage;
 		int stage;
-		int depth;
 
 		Move selectMove();
 
@@ -95,14 +99,7 @@ namespace SandalBot {
 		template <GenType Type>
 		void evaluateMoves();
 
-		void addMove(Square from, Square to, Move::Flag flag = Move::Flag::NO_FLAG) {
-			Move move = Move(from, to, flag);
-
-			if (move == ttMove) {
-				return;
-			}
-			(endMoves++)->move = std::move(move);
-		}
+		void addMove(Square from, Square to, Move::Flag flag = Move::Flag::NO_FLAG);
 	};
 
 }

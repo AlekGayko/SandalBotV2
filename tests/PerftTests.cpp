@@ -7,14 +7,8 @@
 
 #include "TestFileReader.h"
 #include "Bot.h"
-#include "InitGlobals.h"
 
 using namespace SandalBot;
-
-TEST_F(GlobalInit, InitOnce) {
-    SUCCEED();
-}
-
 uint64_t performPerftTest(std::string FEN, int depth) {
 	Bot bot = Bot();
 
@@ -26,9 +20,7 @@ uint64_t performPerftTest(std::string FEN, int depth) {
 
 class PerftTest : public ::testing::TestWithParam<std::string> {};
 
-TEST_P(PerftTest, CorrectMoveGeneration) {
-    GlobalInit::SetUpTestSuite();
-    
+TEST_P(PerftTest, CorrectMoveGeneration) {    
     std::string fileName = GetParam();
     std::string inputFileName = "perft/inputs/" + fileName;
     std::string expectedFileName = "perft/expected/" + fileName;

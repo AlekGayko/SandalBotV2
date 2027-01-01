@@ -64,8 +64,7 @@ namespace SandalBot {
 
 		Bitboard threatsBB(Square sq, Color color) const;
 		Bitboard threatsBB(Square sq, Color color, Bitboard occupied) const;
-		Bitboard attacksBB(PieceType type, Color color) const;
-		Bitboard attacksBB(Color color) const;
+		Bitboard attacksBB(Color color, PieceType type=NO_PIECE_TYPE) const;
 
 		Color sideToMove() const { return mSideToMove; }
 		int moveCounter() const { return mMoveCounter; }

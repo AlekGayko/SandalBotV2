@@ -23,16 +23,16 @@ namespace SandalBot {
 	};
 	// Attack unit table for king safety from Stockfish
 	constexpr int kingZoneSafety[100]{
-			0,   0,   1,   2,   3,   5,   7,   9,  12,  15,
-		   18,  22,  26,  30,  35,  39,  44,  50,  56,  62,
-		   68,  75,  82,  85,  89,  97, 105, 113, 122, 131,
-		  140, 150, 169, 180, 191, 202, 213, 225, 237, 248,
-		  260, 272, 283, 295, 307, 319, 330, 342, 354, 366,
-		  377, 389, 401, 412, 424, 436, 448, 459, 471, 483,
-		  494, 500, 500, 500, 500, 500, 500, 500, 500, 500,
-		  500, 500, 500, 500, 500, 500, 500, 500, 500, 500,
-		  500, 500, 500, 500, 500, 500, 500, 500, 500, 500,
-		  500, 500, 500, 500, 500, 500, 500, 500, 500, 500
+	      0,   0,   1,   2,   3,   5,   7,   9,  12,  15,
+		 18,  22,  26,  30,  35,  39,  44,  50,  56,  62,
+		 68,  75,  82,  85,  89,  97, 105, 113, 122, 131,
+		140, 150, 169, 180, 191, 202, 213, 225, 237, 248,
+		260, 272, 283, 295, 307, 319, 330, 342, 354, 366,
+		377, 389, 401, 412, 424, 436, 448, 459, 471, 483,
+		494, 500, 500, 500, 500, 500, 500, 500, 500, 500,
+		500, 500, 500, 500, 500, 500, 500, 500, 500, 500,
+		500, 500, 500, 500, 500, 500, 500, 500, 500, 500,
+		500, 500, 500, 500, 500, 500, 500, 500, 500, 500
 	};
 
 
@@ -79,7 +79,10 @@ namespace SandalBot {
 	constexpr int openDiagNearKingBonus{ 40 };
 
 	// Returns true if insufficient material, false otherwise
-	bool Evaluator::insufficientMaterial() {
+	bool Evaluator::insufficientMaterial(Board* board) {
+		this->board = board;
+		calculateEndgameWeight();
+
 		// Impossible for insufficient material if not endgame (many pieces on board)
 		if (endGameWeight <= 0.05f) {
 			return false;
@@ -93,11 +96,11 @@ namespace SandalBot {
 			return true;
 		}
 		// If there are pawns on board, sufficient material
-		if (board->typesBB[PAWN] != 0ULL) {
+		if (!isEmpty(board->typesBB[PAWN])) {
 			return false;
 		}
 		// If there is rook or queen, sufficient material
-		if ((board->typesBB[ROOK] | board->typesBB[QUEEN]) != 0ULL) {
+		if (!isEmpty(board->typesBB[ROOK] | board->typesBB[QUEEN])) {
 			return false;
 		}
 
@@ -149,7 +152,7 @@ namespace SandalBot {
 		int evaluation{ 0 };
 
 		// If insufficient material its a draw
-		if (insufficientMaterial()) {
+		if (insufficientMaterial(board)) {
 			return SCORE_DRAW;
 		}
 
@@ -204,7 +207,7 @@ namespace SandalBot {
 		Bitboard otherSideBB = board->colorsBB[~Us];
 		int evaluation = 0;
 
-		while (otherSideBB != 0ULL) {
+		while (!isEmpty(otherSideBB)) {
 			Square sq = popLSB(otherSideBB);
 			PieceType type = typeOf(board->squares[sq]);
 
@@ -226,12 +229,12 @@ namespace SandalBot {
 		Bitboard pawns = board->typesBB[PAWN] & board->colorsBB[Us] & shieldMask;
 
 		int evaluation{ 0 };
-		Bitboard kingSquares = getMovementBoard<KING>(kSq, 0ULL);
+		Bitboard kingSquares = getMovementBoard<KING>(kSq, EMPTY_BITBOARD);
 
 		Square col = kSq;
 
 		// If there is no pawn shield on a column, add penalty
-		if ((pawns & getColMask(col)) == 0ULL) {
+		if (isEmpty(pawns & getColMask(col))) {
 			evaluation -= pawnShieldColumnPenalty;
 		}
 		// Logic pertains to include edge file shields
@@ -242,7 +245,7 @@ namespace SandalBot {
 		}
 
 
-		if ((pawns & getColMask(col)) == 0ULL) {
+		if (isEmpty(pawns & getColMask(col))) {
 			evaluation -= pawnShieldColumnPenalty;
 		}
 
@@ -252,19 +255,19 @@ namespace SandalBot {
 			col = Square(kSq - 1);
 		}
 
-		if ((pawns & getColMask(col)) == 0ULL) {
+		if (isEmpty(pawns & getColMask(col))) {
 			evaluation -= pawnShieldColumnPenalty;
 		}
 
 		// Undefended pawns have penalty (undefended by king and/or other pawns)
-		while (pawns != 0ULL) {
+		while (!isEmpty(pawns)) {
 			Square to = popLSB(pawns);
 			Bitboard attackMask = getPawnAttackMoves(to, WHITE);
 			attackMask |= getPawnAttackMoves(to, BLACK);
 
 			Bitboard pawnDefenders = pawns & attackMask;
 
-			if (pawnDefenders == 0ULL && (kingSquares & (1ULL << to)) == 0ULL) {
+			if (isEmpty(pawnDefenders) && isEmpty(kingSquares & (1ULL << to))) {
 				evaluation -= pawnShieldUndefendedPenalty;
 			}
 		}
@@ -282,12 +285,12 @@ namespace SandalBot {
 		Bitboard opposingPawns = board->typesBB[PAWN] & board->colorsBB[~Us];
 		int evaluation = 0;
 
-		while (usPawns != 0ULL) {
+		while (!isEmpty(usPawns)) {
 			Square sq = popLSB(usPawns);
 			Bitboard passedMask = getPassedPawnMask(sq, Us);
 
 			// If no pawns in front of pawn's promotion path
-			if ((passedMask & opposingPawns) == 0ULL) {
+			if (isEmpty(passedMask & opposingPawns)) {
 				// Squares from end of board
 				int promotionDistance = Us == WHITE ? toRow(sq) : 7 - toRow(sq);
 
@@ -305,11 +308,11 @@ namespace SandalBot {
 		int evaluation = 0;
 
 		Bitboard tempPawns = pawns;
-		while (tempPawns != 0ULL) {
+		while (!isEmpty(tempPawns)) {
 			Square sq = popLSB(tempPawns);
 			Bitboard islandMask = getPawnIslandMask(toCol(sq));
 
-			if ((pawns & islandMask) != 0ULL)
+			if (!isEmpty(pawns & islandMask))
 				continue;
 
 			evaluation -= pawnIslandPenalty;
@@ -351,7 +354,7 @@ namespace SandalBot {
 		Bitboard zoneMoves = attackZone & moves;
 		int evaluation = 0;
 
-		while (zoneMoves != 0ULL) {
+		while (!isEmpty(zoneMoves)) {
 			popLSB(zoneMoves);
 			evaluation += attackUnitScores[piece];
 		}
@@ -368,7 +371,7 @@ namespace SandalBot {
 
 		int evaluation = 0;
 
-		while (pieces != 0ULL) {
+		while (!isEmpty(pieces)) {
 			Square from = popLSB(pieces);
 			Bitboard movementBB = getMovementBoard<Type>(from, allPieces);
 			evaluation += incrementAttackZoneEval(attackZone, movementBB, Type);
@@ -382,7 +385,7 @@ namespace SandalBot {
 		Bitboard pawns = board->typesBB[PAWN] & board->colorsBB[Us];
 		int evaluation = 0;
 
-		while (pawns != 0ULL) {
+		while (!isEmpty(pawns)) {
 			Square from = popLSB(pawns);
 			Bitboard movementBB = getPawnAttackMoves<~Us>(from);
 			evaluation += incrementAttackZoneEval(attackZone, movementBB, PAWN);
@@ -407,7 +410,7 @@ namespace SandalBot {
 	int Evaluator::pieceMobility() {
 		int evaluation = 0;
 		Bitboard pieces = board->typesBB[Type] & board->colorsBB[Us];
-		while (pieces != 0ULL) {
+		while (!isEmpty(pieces)) {
 			Square sq = popLSB(pieces);
 
 			Bitboard movement = getMovementBoard<Type>(sq, board->typesBB[ALL_PIECES]);
@@ -425,7 +428,7 @@ namespace SandalBot {
 		if (endGameWeight >= 0.3f)
 			return 0;
 
-		if ((board->typesBB[ROOK] | board->typesBB[QUEEN]) == 0ULL)
+		if (isEmpty(board->typesBB[ROOK] | board->typesBB[QUEEN]))
 			return 0;
 
 		int evaluation = 0;
@@ -434,11 +437,11 @@ namespace SandalBot {
 
 		Bitboard orthogonalPieces = board->typesBB[ROOK] | board->typesBB[QUEEN];
 
-		while (orthogonalPieces != 0ULL) {
+		while (!isEmpty(orthogonalPieces)) {
 			Square square = LSB(orthogonalPieces);
 			Bitboard colMask = getColMask(square);
 
-			if ((orthogonalPieces & colMask) == 0ULL)
+			if (isEmpty(orthogonalPieces & colMask))
 				continue;
 
 			Bitboard filePawns = board->typesBB[PAWN] & colMask;
@@ -466,7 +469,7 @@ namespace SandalBot {
 		int whiteOrths = 0;
 		int blackOrths = 0;
 
-		while (OrthFile != 0ULL) {
+		while (!isEmpty(OrthFile)) {
 			square = popLSB(OrthFile);
 			// White Queen
 			if (board->colorsBB[WHITE] & (1ULL << square)) {
@@ -482,7 +485,7 @@ namespace SandalBot {
 		// Only rooks
 		OrthFile = column & board->typesBB[ROOK];
 
-		while (OrthFile != 0ULL) {
+		while (!isEmpty(OrthFile)) {
 			square = popLSB(OrthFile);
 			// White Rook
 			if (board->colorsBB[WHITE] & (1ULL << square)) {
@@ -514,7 +517,7 @@ namespace SandalBot {
 		if (endGameWeight >= 0.3)
 			return 0;
 		// If open/semi-open diagonal has no diagonal pieces, unlikely to be advantageous
-		if ((board->typesBB[BISHOP] | board->typesBB[QUEEN]) == 0ULL)
+		if (isEmpty(board->typesBB[BISHOP] | board->typesBB[QUEEN]))
 			return 0;
 
 		int evaluation = 0;
@@ -557,7 +560,7 @@ namespace SandalBot {
 	// Evaluate an open diagonal, returns evaluation of the open diagonal
 	int Evaluator::evaluateOpenDiag(Bitboard diag, int pawnCounter) {
 		// If open/semi-open diagonal has no diagonal pieces, unlikely to be advantageous
-		if ((diag & (board->typesBB[BISHOP] | board->typesBB[QUEEN])) == 0ULL)
+		if (isEmpty(diag & (board->typesBB[BISHOP] | board->typesBB[QUEEN])))
 			return 0;
 
 		int evaluation = 0;
@@ -568,7 +571,7 @@ namespace SandalBot {
 		int whiteDiags = 0;
 		int blackDiags = 0;
 
-		while (diagPieces != 0ULL) {
+		while (!isEmpty(diagPieces)) {
 			square = popLSB(diagPieces);
 			// White Queen
 			if (board->colorsBB[WHITE] & (1ULL << square)) {
@@ -584,7 +587,7 @@ namespace SandalBot {
 		// Only bishops
 		diagPieces = diag & board->typesBB[BISHOP];
 
-		while (diagPieces != 0ULL) {
+		while (!isEmpty(diagPieces)) {
 			square = popLSB(diagPieces);
 			// White bishop
 			if (board->colorsBB[WHITE] & (1ULL << square)) {
@@ -613,7 +616,7 @@ namespace SandalBot {
 
 	// Returns true if diagonal goes through area around king
 	bool Evaluator::openDiagFileNearKing(Bitboard mask, Square kingSquare) {
-		return mask & (getMovementBoard<KING>(kingSquare, 0ULL));
+		return mask & (getMovementBoard<KING>(kingSquare, EMPTY_BITBOARD));
 	}
 	
 	// Returns evaluation from static piece values. Need to do calculations for kings and pawns since
@@ -627,7 +630,7 @@ namespace SandalBot {
 		if (endGameWeight > 0.f) {
 			Bitboard pawns = board->typesBB[PAWN] & board->colorsBB[Us];
 
-			while (pawns != 0ULL) {
+			while (!isEmpty(pawns)) {
 				Square square = popLSB(pawns);
 				if (Us == BLACK) {
 					square = flipRow(square);

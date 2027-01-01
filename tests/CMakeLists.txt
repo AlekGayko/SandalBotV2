@@ -19,7 +19,6 @@ target_link_libraries(UnitTests
     PRIVATE 
         ${PROJECT_NAME}lib 
         GTest::gtest 
-        GTest::gtest_main
 )
 
 target_compile_definitions(UnitTests PRIVATE TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/")

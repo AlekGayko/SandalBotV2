@@ -41,8 +41,8 @@ namespace SandalBot {
 
 	// Returns a bitmask of bounding box between two squares
 	Bitboard boxMask(Square sq1, Square sq2) {
-		Bitboard horizontalMask = 0ULL;
-		Bitboard verticalMask = 0ULL;
+		Bitboard horizontalMask = EMPTY_BITBOARD;
+		Bitboard verticalMask = EMPTY_BITBOARD;
 
 		Row row1 = toRow(sq1);
 		Column col1 = toCol(sq1);
@@ -105,8 +105,8 @@ namespace SandalBot {
 	static void initLinesBB() {
 		for (Square sq1 = START_SQUARE; sq1 < SQUARES_NB; ++sq1) {
 			for (Square sq2 = START_SQUARE; sq2 < SQUARES_NB; ++sq2) {
-				linesBB[sq1][sq2] = 0ULL;
-				linesBetweenBB[sq1][sq2] = 0ULL;
+				linesBB[sq1][sq2] = EMPTY_BITBOARD;
+				linesBetweenBB[sq1][sq2] = EMPTY_BITBOARD;
 				if (sq1 == sq2) {
 					continue;
 				}
@@ -136,7 +136,7 @@ namespace SandalBot {
 
 	// Initialises 45 degree diagonal masks
 	static void initForwardMask(int constant) {
-		Bitboard mask = 0ULL;
+		Bitboard mask = EMPTY_BITBOARD;
 		Column col = COL_START;
 		Row row = Row(constant - col);
 
@@ -154,7 +154,7 @@ namespace SandalBot {
 	// Initialises -45 degree diagonal masks
 	static void initBackwardMask(int constant) {
 		constant = constant - 7;
-		Bitboard mask = 0ULL;
+		Bitboard mask = EMPTY_BITBOARD;
 		Column col = COL_START;
 		Row row = Row(constant + col);
 
@@ -194,7 +194,7 @@ namespace SandalBot {
 		for (Column col = COL_START; col < COL_NB; ++col) {
 			// Create mask of adjacent columns (pawns on these columns can
 			// prevent pawn islands)
-			Bitboard mask = 0ULL;
+			Bitboard mask = EMPTY_BITBOARD;
 			if (directionDistances[col].slideDistances[EAST_IDX] > 1) {
 				mask |= columnMasks[col + 1];
 			}
@@ -319,7 +319,7 @@ namespace SandalBot {
 	static void precomputeKnightMoves() {
 		for (Square square = START_SQUARE; square < SQUARES_NB; ++square) {
 			// For each square add bits for every square knight can land
-			movementBoards[KNIGHT][square] = 0ULL;
+			movementBoards[KNIGHT][square] = EMPTY_BITBOARD;
 			for (DistIndex dirIndex = DISTINDEX_START; dirIndex < DISTINDEX_NB; ++dirIndex) {
 				if (directionDistances[square].knightSquares[dirIndex]) {
 					movementBoards[KNIGHT][square] |= 1ULL << (square + knightDirections[dirIndex]);
@@ -331,7 +331,7 @@ namespace SandalBot {
 	// Precompute all king movement bitboards
 	static void precomputeKingMoves() {
 		for (Square square = START_SQUARE; square < SQUARES_NB; ++square) {
-			movementBoards[KING][square] = 0ULL;
+			movementBoards[KING][square] = EMPTY_BITBOARD;
 			// Calculate diagonal moves
 			for (DistIndex dirIndex = DISTINDEX_START; dirIndex < DISTINDEX_NB; ++dirIndex) {
 				int distance = directionDistances[square].slideDistances[dirIndex];
@@ -349,8 +349,8 @@ namespace SandalBot {
 		for (Square square = START_SQUARE; square < SQUARES_NB; ++square) {
 			// For each square, generate movement bitboard for white and black
 			// pawns' forward diagonal directions
-			pawnAttackMoves[WHITE][square] = 0ULL;
-			pawnAttackMoves[BLACK][square] = 0ULL;
+			pawnAttackMoves[WHITE][square] = EMPTY_BITBOARD;
+			pawnAttackMoves[BLACK][square] = EMPTY_BITBOARD;
 			// White pawns
 			if (directionDistances[square].slideDistances[NORTH_WEST_IDX] > 1) {
 				pawnAttackMoves[WHITE][square] |= 1ULL << (square + NORTH_WEST);
@@ -372,7 +372,7 @@ namespace SandalBot {
 	static std::vector<Bitboard> makeConfigs(std::vector<Square>& moveSquares) {
 		int n = moveSquares.size();
 		int numConfigs = 1 << n; // 2^n (number of permutations of blockers)
-		std::vector<Bitboard> blockerConfigs(numConfigs, 0ULL);
+		std::vector<Bitboard> blockerConfigs(numConfigs, EMPTY_BITBOARD);
 
 		// Pattern = permutation number up to 2^n
 		for (int pattern = 0; pattern < numConfigs; pattern++) {
@@ -452,7 +452,7 @@ namespace SandalBot {
 
 	// Initialises orthogonal mask for a square in blockerOrthogonalMasks
 	static Bitboard createOrthogonalMask(Square square) {
-		Bitboard mask = 0ULL;
+		Bitboard mask = EMPTY_BITBOARD;
 		mask |= blockerRowMask << (toRow(square)) * 8; // Add row mask
 
 		mask |= blockerColumnMask << toCol(square); // Add column mask
@@ -465,7 +465,7 @@ namespace SandalBot {
 
 	// Initialises diagonal mask for a square in blockerDiagonalMasks
 	static Bitboard createDiagonalMask(Square square) {
-		Bitboard mask = 0ULL;
+		Bitboard mask = EMPTY_BITBOARD;
 
 		// For each diagonal direction
 		for (DistIndex dirIndex = START_DIAG; dirIndex < END_DIAG; ++dirIndex) {
@@ -491,7 +491,7 @@ namespace SandalBot {
 
 	// Returns movement bitboard from a square, set of blockers, and indexes for direction
 	static Bitboard createMovement(Square square, Bitboard blockerBoard, DistIndex start, DistIndex end) {
-		Bitboard movementBoard = 0ULL;
+		Bitboard movementBoard = EMPTY_BITBOARD;
 
 		// For each specified direction
 		for (DistIndex dirIndex = start; dirIndex < end; ++dirIndex) {

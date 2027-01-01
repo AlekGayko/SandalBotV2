@@ -51,7 +51,7 @@ TEST(BitBoardUpdate, MoveUndo) {
 	Board board = Board();
 	std::vector<Bitboard> originalBitboards = getBitboards(board);
 
-	Move move = makeMove(board, "e2", "e4", Move::Flag::PAWN_TWO_SQUARES);
+	makeMove(board, "e2", "e4", Move::Flag::PAWN_TWO_SQUARES);
 	board.unMakeMove();
 
 	std::vector<Bitboard> afterBitboards = getBitboards(board);
@@ -64,7 +64,7 @@ TEST(BitBoardUpdate, MoveUndoPromotion) {
 	board.loadPosition("8/1k3P2/8/8/8/8/2K5/8 w - - 0 1");
 	std::vector<Bitboard> originalBitboards = getBitboards(board);
 
-	Move move = makeMove(board, "f7", "f8", Move::Flag::QUEEN);
+	makeMove(board, "f7", "f8", Move::Flag::QUEEN);
 	board.unMakeMove();
 
 	std::vector<Bitboard> afterBitboards = getBitboards(board);
@@ -77,7 +77,7 @@ TEST(BitBoardUpdate, MoveUndoTakeOnPromotion) {
 	board.loadPosition("6r1/1k3P2/8/8/8/8/2K5/8 w - - 0 1");
 	std::vector<Bitboard> originalBitboards = getBitboards(board);
 
-	Move move = makeMove(board, "f7", "g8", Move::Flag::QUEEN);
+	makeMove(board, "f7", "g8", Move::Flag::QUEEN);
 	board.unMakeMove();
 
 	std::vector<Bitboard> afterBitboards = getBitboards(board);
@@ -90,7 +90,7 @@ TEST(BitBoardUpdate, MoveUndoShortCastle) {
 	board.loadPosition("8/1k6/8/8/8/8/8/R3K2R w KQ - 0 1");
 	std::vector<Bitboard> originalBitboards = getBitboards(board);
 
-	Move move = makeMove(board, "e1", "g1", Move::Flag::CASTLE);
+	makeMove(board, "e1", "g1", Move::Flag::CASTLE);
 	board.unMakeMove();
 
 	std::vector<Bitboard> afterBitboards = getBitboards(board);
@@ -103,7 +103,7 @@ TEST(BitBoardUpdate, MoveUndoLongCastle) {
 	board.loadPosition("8/1k6/8/8/8/8/8/R3K2R w KQ - 0 1");
 	std::vector<Bitboard> originalBitboards = getBitboards(board);
 
-	Move move = makeMove(board, "e1", "c1", Move::Flag::CASTLE);
+	makeMove(board, "e1", "c1", Move::Flag::CASTLE);
 	board.unMakeMove();
 
 	std::vector<Bitboard> afterBitboards = getBitboards(board);
@@ -116,10 +116,31 @@ TEST(BitBoardUpdate, MoveUndoEnPassant) {
 	board.loadPosition("8/1k6/8/5Pp1/8/8/8/R3K2R w KQ g6 0 1");
 	std::vector<Bitboard> originalBitboards = getBitboards(board);
 
-	Move move = makeMove(board, "f5", "g6", Move::Flag::EN_PASSANT);
+	makeMove(board, "f5", "g6", Move::Flag::EN_PASSANT);
 	board.unMakeMove();
 
 	std::vector<Bitboard> afterBitboards = getBitboards(board);
 
 	compareBitboards(originalBitboards, afterBitboards);
+}
+
+TEST(BitBoardUpdate, SearchRepetitionDistinguishesGameHistoryAndCycles) {
+	Board board;
+	board.loadPosition("8/8/8/p7/P1K2k2/8/8/8 w - - 0 1");
+	for (const auto& [from, to] : std::vector<std::pair<std::string, std::string>>{
+		{"c4", "d5"}, {"f4", "f5"}, {"d5", "c4"}, {"f5", "f4"}
+	}) {
+		makeMove(board, from, to, Move::Flag::NO_FLAG);
+	}
+
+	HashKey hash = board.state->zobristHash;
+	EXPECT_FALSE(board.history.contains(hash));
+	EXPECT_FALSE(board.history.isSearchRepetition(hash, 4));
+	EXPECT_TRUE(board.history.isSearchRepetition(hash, 5));
+	for (const auto& [from, to] : std::vector<std::pair<std::string, std::string>>{
+		{"c4", "d5"}, {"f4", "f5"}, {"d5", "c4"}, {"f5", "f4"}
+	}) {
+		makeMove(board, from, to, Move::Flag::NO_FLAG);
+	}
+	EXPECT_TRUE(board.history.contains(board.state->zobristHash));
 }
