@@ -5,60 +5,34 @@ on:
   workflow_dispatch:
 
 jobs:
-  cache-vcpkg:
-    timeout-minutes: 10
-    runs-on: ubuntu-latest
-    outputs:
-      cache-hit: ${{ steps.cache-check.outputs.cache-hit }}
-
-    steps:
-    - name: Cache Check
-      uses: actions/cache/restore@v4
-      id: cache-check
-      with:
-        path: vcpkg/
-        key: ${{ runner.os }}-vcpkg
-        lookup-only: true
-
   build-vcpkg:
-    needs: cache-vcpkg
-    if: needs.cache-vcpkg.outputs.cache-hit != 'true'
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
+      - name: Vcpkg Cache
+        uses: actions/cache@v4
+        id: cache-check
+        with:
+          path: vcpkg/
+          key: ${{ runner.os }}-vcpkg
+
       - name: Download vcpkg
+        if: steps.cache-check.outputs.cache-hit != 'true'
         run: |
           chmod +x ./scripts/setup_vcpkg.sh
           ./scripts/setup_vcpkg.sh
 
       - name: Build Cache
+        if: steps.cache-check.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
           path: vcpkg/
           key: ${{ runner.os }}-vcpkg
 
-  build-cache:
-    timeout-minutes: 5
-    runs-on: ubuntu-latest
-    outputs:
-      cache-hit: ${{ steps.cache-check.outputs.cache-hit }}
-
-    steps:
-    - uses: actions/checkout@v4
-    
-    - name: Cache Build
-      uses: actions/cache/restore@v4
-      id: cache-check
-      with:
-        path: build/
-        key: ${{ runner.os }}-build-${{ hashFiles('src/**', 'tests/**', 'include/**') }}
-        lookup-only: true
-
   build:
-    needs: [build-cache, build-vcpkg]
-    if: needs.build-cache.outputs.cache-hit != 'true'
+    needs: build-vcpkg
     timeout-minutes: 10
     runs-on: ubuntu-latest
 
@@ -71,7 +45,8 @@ jobs:
         path: vcpkg/
         key: ${{ runner.os }}-vcpkg
 
-    # Cache save + use previous build files to shorten compilation time
+    # Build cache + on restore keys many files will 
+    # prevent compilation of source files
     - name: Build Cache
       uses: actions/cache@v5
       with:
