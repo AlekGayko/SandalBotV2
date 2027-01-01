@@ -54,6 +54,16 @@ jobs:
       run: >
         cmake --build build --parallel
 
+    - run: ccache -s
+
+    - name: Upload Build
+      uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: sandalbot-build
+        path: build/
+        retention-days: 1
+
   unit_tests:
     needs: build
     timeout-minutes: 20
@@ -62,11 +72,11 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
-    - name: Get Build
-      uses: actions/cache/restore@v4
+    - name: Download Build
+      uses: actions/download-artifact@v4
       with:
+        name: sandalbot-build
         path: build/
-        key: ${{ runner.os }}-build-${{ hashFiles('src/**', 'tests/**', 'include/**', 'CMakeLists.txt') }}
 
     - name: Give Build Permissions
       run: >
@@ -92,11 +102,11 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
-    - name: Get Build
-      uses: actions/cache/restore@v4
+    - name: Download Build
+      uses: actions/download-artifact@v4
       with:
+        name: sandalbot-build
         path: build/
-        key: ${{ runner.os }}-build-${{ hashFiles('src/**', 'tests/**', 'include/**', 'CMakeLists.txt') }}
 
     - name: Give Build Permissions
       run: >
