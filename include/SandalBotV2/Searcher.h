@@ -4,7 +4,6 @@
 #include "Board.h"
 #include "Evaluator.h"
 #include "MoveGen.h"
-#include "MoveLine.h"
 #include "MoveOrderer.h"
 #include "TranspositionTable.h"
 #include "Types.h"
@@ -13,7 +12,6 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
-#include <limits>
 #include <mutex>
 
 namespace SandalBot {
@@ -68,15 +66,21 @@ namespace SandalBot {
 		static constexpr int reduceExtensionCutoff{ 3 }; // Move array index where depth is reduced
 		static constexpr int maxExtensions{ 8 }; // Maximum number of forced/check extensions
 		static constexpr int maxQuiescenceDepth{ 8 }; // Prevent unbounded check-evasion sequences
+		static constexpr int maxNegamaxPly{ maxDeepening + maxExtensions + 1 };
+		static constexpr int maxQSearchPly{ maxNegamaxPly + maxQuiescenceDepth };
 		static constexpr int bestLineSize{ maxDeepening + maxExtensions + 1 };
 
 		// Using min cannot be negated due to two complement range
 		static constexpr int defaultAlpha{ SCORE_NEGATIVE_INFINITY };
 		static constexpr int defaultBeta{ SCORE_INFINITY };
 
-		std::array<SearchStack, maxDeepening + maxExtensions + 1> stack;
+		std::array<SearchStack, maxQSearchPly> stack;
 
-		MoveLine bestLine{};
+		Move lastPv[maxNegamaxPly];
+		int lastPvLength{ 0 };
+
+		Move pv[maxNegamaxPly][maxNegamaxPly];
+		int pvLength[maxNegamaxPly];
 
 		Board* board{ nullptr };
 
@@ -87,14 +91,12 @@ namespace SandalBot {
 
 		void initSearchStack();
 		void iterativeSearch();
-		int negaMax(SearchStack* const ss, int alpha, int beta, int depth, int numExtensions, bool pvNode);
+		int negaMax(SearchStack* const ss, int alpha, int beta, int depth, int numExtensions, bool pvNode, bool followsPv);
 		uint64_t moveSearch(int depth, int maxDepth);
 		int quiescenceSearch(SearchStack* const ss, int alpha, int beta, int depth);
 		int determineExtension(Move move, bool givesCheck, const int numExtensions) const;
 		int determineReduction(Move move, int depth, int moveNum, int extension, Stage stage) const;
 		void moveSleep(int moveTimeMs);
-		void generateBestLine(Move bestMove);
-		void enactBestLine(Move move);
 		bool isPositionIllegal();
 
 		void addKiller(SearchStack* ss, Move move);
