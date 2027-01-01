@@ -70,13 +70,13 @@ Build the project with:
 #### Linux
 
 ```bash
-cmake --build build
+cmake --build build --parallel
 ```
 
 #### Windows
 
 ```powershell
-cmake --build build --config Release
+cmake --build build --config Release --parallel
 ```
 
 *You can replace `Release` with `Debug`.*
