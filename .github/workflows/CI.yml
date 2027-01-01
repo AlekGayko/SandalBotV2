@@ -24,13 +24,6 @@ jobs:
           chmod +x ./scripts/setup_vcpkg.sh
           ./scripts/setup_vcpkg.sh
 
-      - name: Build Cache
-        if: steps.cache-check.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: vcpkg/
-          key: ${{ runner.os }}-vcpkg
-
   build:
     needs: build-vcpkg
     timeout-minutes: 10
@@ -48,12 +41,13 @@ jobs:
     # Build cache + on restore keys many files will 
     # prevent compilation of source files
     - name: Build Cache
-      uses: actions/cache@v5
+      uses: actions/cache@v4
+      id: cache-check
       with:
         path: build/
-        key: ${{ runner.os }}-build-${{ hashFiles('src/**', 'tests/**', 'include/**') }}
+        key: ${{ runner.os }}-build-${{ hashFiles('src/**', 'tests/**', 'include/**', 'CMakeLists.txt') }}
         restore-keys: ${{ runner.os }}-build-
-
+    
     - name: Setup Build
       run: >
         cmake -S . -B build -DBUILD_TESTING=ON 
@@ -75,7 +69,7 @@ jobs:
       uses: actions/cache/restore@v4
       with:
         path: build/
-        key: ${{ runner.os }}-build-${{ hashFiles('src/**', 'tests/**', 'include/**') }}
+        key: ${{ runner.os }}-build-${{ hashFiles('src/**', 'tests/**', 'include/**', 'CMakeLists.txt') }}
 
     - name: Give Build Permissions
       run: >
@@ -105,7 +99,7 @@ jobs:
       uses: actions/cache/restore@v4
       with:
         path: build/
-        key: ${{ runner.os }}-build-${{ hashFiles('src/**', 'tests/**', 'include/**') }}
+        key: ${{ runner.os }}-build-${{ hashFiles('src/**', 'tests/**', 'include/**', 'CMakeLists.txt') }}
 
     - name: Give Build Permissions
       run: >
