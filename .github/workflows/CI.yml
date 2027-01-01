@@ -11,6 +11,11 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+
+    - name: Setup Dependencies
+      run: |
+        chmod +x ./scripts/setup_vcpkg.sh
+        ./scripts/setup_vcpkg.sh
     
     - name: Setup Build
       run: >
