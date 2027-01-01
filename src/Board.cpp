@@ -127,12 +127,6 @@ namespace SandalBot {
 		int fiftyMoveCounter = (piece == makePiece(PAWN, mSideToMove) || capturedPiece != NO_PIECE) ? 0 : state->fiftyMoveCounter + 1;
 
 		assert(typeOf(capturedPiece) != KING);
-		if (piece == NO_PIECE) {
-			std::cout << "move: " << move << std::endl;
-			printBoard();
-			printBitboards();
-			std::this_thread::sleep_for(std::chrono::seconds(100));
-		}
 		assert(piece != NO_PIECE);
 
 		newZobristHash ^= ZobristHash::whiteMoveHash; // Change hash move side
@@ -512,7 +506,6 @@ namespace SandalBot {
 		Square to = move.to();
 		Move::Flag moveType = move.flag();
 		Square kSq = kingSquares[mSideToMove];
-		PieceType pieceType = typeOf(squares[from]);
 
 		if (moveType == Move::Flag::EN_PASSANT) {
 			Square captureSq = to - pawnPush(mSideToMove);
@@ -531,6 +524,21 @@ namespace SandalBot {
 
 		if (from == kSq) { // If moving king
 			return !(threatsBB(to, mSideToMove, pieces() & ~(1ULL << kSq)));
+		}
+
+		if (from != kSq && !isEmpty(checkBB())) {
+			if (moreThanOne(checkBB()))
+				return false;
+
+			Square checker = LSB(checkBB());
+			Square capturedSquare = moveType == Move::Flag::EN_PASSANT
+				? to - pawnPush(mSideToMove)
+				: to;
+
+			if (capturedSquare != checker
+				&& !(getLineBetweenBB(kSq, checker) & (1ULL << to))) {
+				return false;
+			}
 		}
 
 		return !(state->checkBlockers[mSideToMove] & (1ULL << from)) || (getLineBB(from, to) & (1ULL << kSq));

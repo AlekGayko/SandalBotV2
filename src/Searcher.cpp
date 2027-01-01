@@ -20,7 +20,6 @@ namespace SandalBot {
 		// Allocate member variables
 		this->evaluator = Evaluator();
 		this->tTable = TranspositionTable();
-		this->bestLine = MoveLine(bestLineSize);
 
 		initSearchStack();
 	}
@@ -40,6 +39,7 @@ namespace SandalBot {
 		bestMove = Move();
 		currentMove = Move();
 		SearchStatistics temp;
+		lastPvLength = 0;
 
 		// If board position is illegal, do not search
 		if (isPositionIllegal()) {
@@ -52,15 +52,18 @@ namespace SandalBot {
 			auto start = chrono::high_resolution_clock::now();
 			stats = SearchStatistics();
 
-			int eval = negaMax(&stack[0], defaultAlpha, defaultBeta, depth, 0, true);
+			int eval = negaMax(&stack[0], defaultAlpha, defaultBeta, depth, 0, true, true);
 
 			auto end = chrono::high_resolution_clock::now();
 			chrono::duration<uint64_t, nano> duration = end - start;
 
 			// If search is not cancelled, update stats
 			if (!cancelSearch.load()) {
-				bestLine.reset();
-				generateBestLine(currentMove);
+				lastPvLength = pvLength[0];
+				for (int i = 0; i < lastPvLength; ++i) {
+					lastPv[i] = pv[0][i];
+				}
+
 				bestMove = currentMove;
 				temp = stats;
 				temp.bestMove = currentMove;
@@ -99,6 +102,8 @@ namespace SandalBot {
 		if (cancelSearch) {
 			return SCORE_NULL;
 		}
+
+		pvLength[ss->ply] = ss->ply;
 
 		// Check for threefold repetition
 		if (board->history.isSearchRepetition(board->state->zobristHash, ss->ply))
@@ -194,7 +199,7 @@ namespace SandalBot {
 
 	// Negamax recursively searches future positions using alpha-beta pruning and
 	// several heuristics to reduce search space
-	int Searcher::negaMax(SearchStack* const ss, int alpha, int beta, int depth, int numExtensions, bool pvNode) {
+	int Searcher::negaMax(SearchStack* const ss, int alpha, int beta, int depth, int numExtensions, bool pvNode, bool followsPv) {
 		stats.nNodes++;
 		if (cancelSearch) {
 			return SCORE_NULL;
@@ -207,6 +212,8 @@ namespace SandalBot {
 		if (depth <= 0) {
 			return quiescenceSearch(ss, alpha, beta, 0);
 		}
+
+		pvLength[ss->ply] = ss->ply; // Reset pv length now before any returns
 
 		HashKey ttKey = board->state->zobristHash;
 		Entry* ttEntry = tTable.getEntry(ttKey, ss->ttHit);
@@ -249,14 +256,12 @@ namespace SandalBot {
 		int score = SCORE_NEGATIVE_INFINITY;
 
 		// Get best move (whether it be bestMove from iterative deepening or previous transpositions)
-		Move bestMove = depth == 0 ? this->bestMove : Move();
+		Move bestMove = Move();
+		Move pvMove = pvNode && followsPv && !lastPv[ss->ply].isNull() && ss->ply < lastPvLength
+						? lastPv[ss->ply] : Move();
+		Move orderingMove = !pvMove.isNull() ? pvMove : ttMove;
 
-		// If position not in transposition table, reduce search depth
-		if (ttMove.isNull() && depth >= 8 && !board->checkBB()) {
-			// --depth;
-		}
-
-		MoveGen moveGenerator = MoveGen(board, &ss->kMove, ttMove);
+		MoveGen moveGenerator = MoveGen(board, &ss->kMove, orderingMove);
 		NodeBound bound = UPPER_BOUND;
 		bool greaterAlpha = false;
 
@@ -285,16 +290,16 @@ namespace SandalBot {
 
 			if (moveNum == 1) {
 				score = -negaMax(ss + 1, -beta, -alpha, newDepth + extension,
-					numExtensions + extension, pvNode);
+					numExtensions + extension, pvNode, move == pvMove);
 			} else {
 				score = -negaMax(ss + 1, -alpha - 1, -alpha, newDepth + extension - reduction,
-					numExtensions + extension, false);
+					numExtensions + extension, false, false);
 				if (reduction && score > alpha)
 					score = -negaMax(ss + 1, -alpha - 1, -alpha, newDepth + extension,
-						numExtensions + extension, false);
+						numExtensions + extension, false, false);
 				if (pvNode && score > alpha && score < beta)
 					score = -negaMax(ss + 1, -beta, -alpha, newDepth + extension,
-						numExtensions + extension, true);
+						numExtensions + extension, true, false);
 			}
 			// Undo move
 			board->unMakeMove();
@@ -308,6 +313,13 @@ namespace SandalBot {
 				greaterAlpha = true;
 				bound = EXACT;
 				alpha = score;
+
+				pv[ss->ply][ss->ply] = move;
+				for (int ply = ss->ply + 1; ply < pvLength[ss->ply + 1]; ply++) {
+					pv[ss->ply][ply] = pv[ss->ply + 1][ply];
+				}
+				pvLength[ss->ply] = std::max(ss->ply + 1, pvLength[ss->ply + 1]);;
+
 				if (ss->ply == 0 && !cancelSearch) {
 					currentMove = move;
 				}
@@ -470,38 +482,6 @@ namespace SandalBot {
 		return reduction;
 	}
 
-	// Generates best line
-	void Searcher::generateBestLine(Move bestMove) {
-		enactBestLine(bestMove); // Begin recursively generating
-	}
-
-	// Recursively searches the transposition table for best moves found (principal variation)
-	// of current position
-	void Searcher::enactBestLine(Move move) {
-		if (move.moveValue == 0) {
-			return;
-		}
-
-		bestLine.add(move); // Add move to bestline list
-
-		// If threefold repetition, stop searching
-		if (board->history.contains(board->state->zobristHash)) {
-			return;
-		}
-		// Apply move to board
-		board->makeMove(move);
-
-		// Acquire next move from transposition table
-		bool ttHit;
-		Entry* ttEntry = tTable.getEntry(board->state->zobristHash, ttHit);
-
-		if (ttHit) {
-			enactBestLine(ttEntry->move);
-		}
-
-		board->unMakeMove(); // Rollback changes to board
-	}
-
 	// Checks whether the board position is illegal, used to prevent malicious FEN inputs
 	bool Searcher::isPositionIllegal() {
 		// If more or less than one king on each side, its an illegal position
@@ -559,7 +539,7 @@ namespace SandalBot {
 		if (duration == 0)
 			duration = 1;
 
-		string pv = searcher->bestLine.str(); // Principal variation
+		Move* pv = searcher->pv[0]; // Principal variation
 		cout << "info depth " << to_string(depth) << " seldepth " << to_string(seldepth);
 		cout << " score " << prepareEval() << " nodes " << to_string(nNodes + qNodes);
 		cout << " nps " << to_string(uint64_t(1000000000ULL * (nNodes + qNodes) / duration));
@@ -567,8 +547,11 @@ namespace SandalBot {
 		cout << " time " << to_string(duration / 1000000ULL);
 
 		// If principal variation exists, print it
-		if (pv.size() != 0) {
-			cout << " pv " << pv;
+		if (searcher->pvLength[0] != 0) {
+			cout << " pv";
+			for (int i = 0; i < searcher->pvLength[0]; i++) {
+				cout << " " << pv[i].uciStr();
+			}
 		}
 
 		cout << endl;
