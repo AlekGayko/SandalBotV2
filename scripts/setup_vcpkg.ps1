@@ -4,5 +4,3 @@ if (-Not (Test-Path "./vcpkg")) {
 
 cd vcpkg
 .\bootstrap-vcpkg.bat
-cd ..
-.\vcpkg\vcpkg.exe install
