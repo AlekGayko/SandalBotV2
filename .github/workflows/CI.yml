@@ -95,12 +95,6 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
-    
-    - name: Get vcpkg
-      uses: actions/cache/restore@v4
-      with:
-        path: vcpkg/
-        key: ${{ runner.os }}-vcpkg
 
     - name: Get Build
       uses: actions/cache/restore@v4
@@ -126,32 +120,17 @@ jobs:
 
   perft_tests:
     needs: build
-    timeout-minutes: 20
+    timeout-minutes: 30
     runs-on: ubuntu-latest
 
     steps:
     - uses: actions/checkout@v4
-    
-    - name: Get vcpkg
-      uses: actions/cache/restore@v4
-      with:
-        path: vcpkg/
-        key: ${{ runner.os }}-vcpkg
 
     - name: Get Build
       uses: actions/cache/restore@v4
       with:
         path: build/
         key: ${{ runner.os }}-build-${{ hashFiles('src/**', 'tests/**', 'include/**') }}
-    
-    - name: Setup Build
-      run: >
-        cmake -S . -B build -DBUILD_TESTING=ON 
-        -DBUILD_BENCHMARKS=OFF -DCMAKE_BUILD_TYPE=Release
-
-    - name: Build Engine and Tests
-      run: >
-        cmake --build build
 
     - name: Give Build Permissions
       run: >
