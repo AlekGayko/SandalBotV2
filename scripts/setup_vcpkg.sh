@@ -9,5 +9,3 @@ fi
 
 cd vcpkg
 ./bootstrap-vcpkg.sh
-cd ..
-./vcpkg/vcpkg install
