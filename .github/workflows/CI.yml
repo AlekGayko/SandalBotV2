@@ -5,6 +5,40 @@ on:
   workflow_dispatch:
 
 jobs:
+  cache-vcpkg:
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    outputs:
+      cache-hit: ${{ steps.cache-check.outputs.cache-hit }}
+
+    steps:
+    - name: Cache Check
+      uses: actions/cache/restore@v4
+      id: cache-check
+      with:
+        path: vcpkg/
+        key: ${{ runner.os }}-vcpkg
+        lookup-only: true
+
+  build-vcpkg:
+    needs: cache-vcpkg
+    if: needs.cache-vcpkg.outputs.cache-hit != true
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download vcpkg
+        run: |
+          chmod +x ./scripts/setup_vcpkg.sh
+          ./scripts/setup_vcpkg.sh
+
+      - name: Build Cache
+        uses: actions/cache/save@v5
+        with:
+          path: vcpkg/
+          key: ${{ runner.os }}-vcpkg
+
   build-cache:
     timeout-minutes: 5
     runs-on: ubuntu-latest
@@ -13,7 +47,8 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
-    - name: Cache build
+    
+    - name: Cache Build
       uses: actions/cache/restore@v4
       id: cache-check
       with:
@@ -22,7 +57,7 @@ jobs:
         lookup-only: true
 
   build:
-    needs: build-cache
+    needs: [build-cache, build-vcpkg]
     if: needs.build-cache.outputs.cache-hit != true
     timeout-minutes: 10
     runs-on: ubuntu-latest
@@ -30,20 +65,20 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     
+    - name: Get vcpkg
+      uses: actions/cache/restore@v4
+      with:
+        path: vcpkg/
+        key: ${{ runner.os }}-vcpkg
+
     # Cache save + use previous build files to shorten compilation time
     - name: Build Cache
       uses: actions/cache@v5
-      if: ${{ !cancelled() }}
       with:
         path: build/
         key: ${{ runner.os }}-build-${{ hashFiles('src/**', 'tests/**', 'include/**') }}
         restore-keys: ${{ runner.os }}-build-
 
-    - name: Setup Dependencies
-      run: |
-        chmod +x ./scripts/setup_vcpkg.sh
-        ./scripts/setup_vcpkg.sh
-    
     - name: Setup Build
       run: >
         cmake -S . -B build -DBUILD_TESTING=ON 
@@ -61,6 +96,12 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     
+    - name: Get vcpkg
+      uses: actions/cache/restore@v4
+      with:
+        path: vcpkg/
+        key: ${{ runner.os }}-vcpkg
+
     - name: Get Build
       uses: actions/cache/restore@v4
       with:
@@ -90,6 +131,12 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+    
+    - name: Get vcpkg
+      uses: actions/cache/restore@v4
+      with:
+        path: vcpkg/
+        key: ${{ runner.os }}-vcpkg
 
     - name: Get Build
       uses: actions/cache/restore@v4
