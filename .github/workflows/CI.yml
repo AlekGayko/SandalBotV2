@@ -22,7 +22,7 @@ jobs:
 
   build-vcpkg:
     needs: cache-vcpkg
-    if: needs.cache-vcpkg.outputs.cache-hit != true
+    if: needs.cache-vcpkg.outputs.cache-hit != 'true'
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
@@ -58,7 +58,7 @@ jobs:
 
   build:
     needs: [build-cache, build-vcpkg]
-    if: needs.build-cache.outputs.cache-hit != true
+    if: needs.build-cache.outputs.cache-hit != 'true'
     timeout-minutes: 10
     runs-on: ubuntu-latest
 
