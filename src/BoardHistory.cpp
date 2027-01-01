@@ -47,18 +47,15 @@ namespace SandalBot {
 
 	// Returns a boolean, depending on whether a given hash causes a threefold-repetition
 	bool BoardHistory::contains(const HashKey key) const {
-		if (numBoards <= 3) return false;
-		
-		int seenPositions = 1;
-		int start = numBoards - 3;
-		int end = startSearchIndicies[numBoards];
+		return isSearchRepetition(key, 0);
+	}
 
-		for (int i = start; i >= end; i -= 2) {
-			if (hashHistory[i] == key) {
-				seenPositions++;
-				if (seenPositions >= 3)
-					return true;
-			}
+	bool BoardHistory::isSearchRepetition(const HashKey key, int ply) const {
+		int matches = 0;
+		for (int i = numBoards - 3; i >= startSearchIndicies[numBoards]; i -= 2) {
+			if (hashHistory[i] == key
+				&& (numBoards - 1 - i < ply || ++matches == 2))
+				return true;
 		}
 		return false;
 	}

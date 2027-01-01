@@ -3,6 +3,7 @@
 #include "BoardState.h"
 #include "Evaluator.h"
 #include "FEN.h"
+#include "MoveGen.h"
 #include "PieceEvaluations.h"
 #include "Types.h"
 #include "ZobristHash.h"
@@ -178,19 +179,20 @@ namespace SandalBot {
 		switch (typeOf(piece)) {
 		case KING:
 			cr = cancelCastlingRights(cr, mSideToMove);
-			newZobristHash ^= ZobristHash::castlingRightsHash[int(state->cr)] ^ ZobristHash::castlingRightsHash[int(cr)];
 			break;
 		case ROOK:
 			cr = cancelRookCastlingRights(cr, mSideToMove, from);
-			newZobristHash ^= ZobristHash::castlingRightsHash[int(state->cr)] ^ ZobristHash::castlingRightsHash[int(cr)];
 			break;
-		}				
+		}
+
+		newZobristHash ^= ZobristHash::castlingRightsHash[int(state->cr)]
+			^ ZobristHash::castlingRightsHash[int(cr)];
 
 		stateHistory.push(BoardState(capturedPiece, enPassantSquare, cr, fiftyMoveCounter, newZobristHash, move));
 
 		state = &stateHistory.back();
 
-		bool reset = (capturedPiece != NO_PIECE) || (piece == makePiece(PAWN, mSideToMove));
+		bool reset = (capturedPiece != NO_PIECE) || (typeOf(piece) == PAWN);
 
 		history.push(state->zobristHash, reset);
 
@@ -510,6 +512,7 @@ namespace SandalBot {
 		Square to = move.to();
 		Move::Flag moveType = move.flag();
 		Square kSq = kingSquares[mSideToMove];
+		PieceType pieceType = typeOf(squares[from]);
 
 		if (moveType == Move::Flag::EN_PASSANT) {
 			Square captureSq = to - pawnPush(mSideToMove);
@@ -537,6 +540,7 @@ namespace SandalBot {
 	bool Board::pseudolegal(Move move) const {
 		Square from = move.from();
 		Square to = move.to();
+		Move::Flag flag = move.flag();
 		PieceType type = typeOf(squares[from]);
 		Color color = colorOf(squares[from]);
 
@@ -552,27 +556,59 @@ namespace SandalBot {
 		Bitboard toBB = 1ULL << to;
 		Bitboard moveBB;
 		
-		switch (type) {
-		case PAWN:
-			moveBB = (1ULL << (from + pawnPush(mSideToMove))) & ~pieces();
-			if (move.flag() == Move::Flag::PAWN_TWO_SQUARES) {
-				moveBB |= moveBB != EMPTY_BITBOARD ? (1ULL << (from + pawnPush(mSideToMove) + pawnPush(mSideToMove))) & ~pieces() : EMPTY_BITBOARD;
-			} 
-			// If en passant square and no en passant available
-			if (move.flag() == Move::Flag::EN_PASSANT && state->enPassantSquare == NONE_SQUARE) {
+		// Ensure flags can only be set on certain piece types
+		switch (flag) {
+		case Move::Flag::CASTLE:
+			if (type != KING) {
 				return false;
-			} 
-			// If en passant, there is en passant square available and pawn is able to travel there diagonally
-			else if (move.flag() == Move::Flag::EN_PASSANT && state->enPassantSquare != NONE_SQUARE 
-				&& !isEmpty(getPawnAttackMoves(from, mSideToMove) & (1ULL << state->enPassantSquare))) {
-				return true;
 			}
-			moveBB |= getPawnAttackMoves(from, mSideToMove) & sidePieces(~mSideToMove);
 			break;
-		default:
-			moveBB = getAttackBoard(from, mSideToMove, type, pieces());
+		case Move::Flag::EN_PASSANT:
+		case Move::Flag::PAWN_TWO_SQUARES:
+			if (type != PAWN)
+				return false;
+			break;
+		case Move::Flag::NO_FLAG:
+			break;
+		default: // Promotion flags
+			if (type != PAWN)
+				return false;
+			break;
 		}
 
+		if (type == PAWN) {
+			Direction push = pawnPush(mSideToMove);
+			Row promotionRow = mSideToMove == WHITE ? ROW_8 : ROW_1;
+			Row startRow = mSideToMove == WHITE ? ROW_2 : ROW_7;
+			bool attacksTo = !isEmpty(getPawnAttackMoves(from, mSideToMove) & toBB);
+			if (flag == Move::Flag::EN_PASSANT)
+				return to == state->enPassantSquare && attacksTo && squares[to] == NO_PIECE
+					&& squares[to - push] == makePiece(PAWN, ~mSideToMove);
+			if (flag == Move::Flag::PAWN_TWO_SQUARES)
+				return toRow(from) == startRow && to == from + push + push
+					&& squares[from + push] == NO_PIECE && squares[to] == NO_PIECE;
+			if (flag != Move::Flag::NO_FLAG && !move.isPromotion())
+				return false;
+			if ((toRow(to) == promotionRow) != move.isPromotion())
+				return false;
+			return (to == from + push && squares[to] == NO_PIECE)
+				|| (attacksTo && squares[to] != NO_PIECE);
+		} else if (flag == Move::Flag::CASTLE) {
+			Square kingHome = mSideToMove == WHITE ? E1 : E8;
+			if (from != kingHome || !isEmpty(checkBB()))
+				return false;
+			if (to == kingHome + EAST + EAST)
+				return canShortCastle(mSideToMove, state->cr)
+					&& squares[mSideToMove == WHITE ? H1 : H8] == makePiece(ROOK, mSideToMove)
+					&& isEmpty(emptyShortCastleSQ[mSideToMove] & pieces());
+			if (to == kingHome + WEST + WEST)
+				return canLongCastle(mSideToMove, state->cr)
+					&& squares[mSideToMove == WHITE ? A1 : A8] == makePiece(ROOK, mSideToMove)
+					&& isEmpty(emptyLongCastleSQ[mSideToMove] & pieces());
+			return false;
+		} else {
+			moveBB = getAttackBoard(from, mSideToMove, type, pieces());
+		}
 
 		return toBB & moveBB;
 	}

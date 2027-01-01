@@ -432,3 +432,4 @@ src/logs.txt
 
 build/
 Testing/
+build*

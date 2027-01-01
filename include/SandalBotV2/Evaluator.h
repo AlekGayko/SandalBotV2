@@ -16,7 +16,7 @@ namespace SandalBot {
 		Evaluator() {};
 
 		int Evaluate(Board* board);
-		bool insufficientMaterial();
+		bool insufficientMaterial(Board* board);
 	private:
 		// Contains useful data which can be calculated on instantiation
 		Board* board{ nullptr };

@@ -274,8 +274,8 @@ namespace SandalBot {
 		return bool(c == WHITE ? cr & W_OOO : cr & B_OOO);
 	}
 
-	constexpr int checkmateScore(int depth) {
-		return SCORE_CHECKMATE - depth;
+	constexpr int checkmateScore(int ply) {
+		return SCORE_CHECKMATE - ply;
 	}
 
 	// Returns true if score is a checkmate score

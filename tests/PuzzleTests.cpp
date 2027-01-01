@@ -42,7 +42,7 @@ TEST_P(PuzzleTest, FindBestMove) {
 
     std::stringstream ss;
 
-    for (int i = 0; i < inputLines.size(); ++i) {
+    for (size_t i = 0; i < inputLines.size(); ++i) {
         int time;
         std::string FEN, bestMove, category;
         ss.clear();

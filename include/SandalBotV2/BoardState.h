@@ -27,32 +27,33 @@ namespace SandalBot {
 		BoardState() = default;
 
 		BoardState(Piece capturedPiece, Square enPassantSquare, CastlingRights cr, int fiftyMoveCounter, HashKey zobristHash, Move move)
-			: capturedPiece(capturedPiece), enPassantSquare(enPassantSquare), cr(cr),
-			fiftyMoveCounter(fiftyMoveCounter), zobristHash(zobristHash), prevMove(move) {
+			: zobristHash(zobristHash), fiftyMoveCounter(fiftyMoveCounter),  prevMove(move),
+				capturedPiece(capturedPiece), enPassantSquare(enPassantSquare), cr(cr) {
 		}
 
 		BoardState(BoardState&& other) noexcept
-			: capturedPiece(other.capturedPiece), enPassantSquare(other.enPassantSquare), cr(other.cr),
-			fiftyMoveCounter(other.fiftyMoveCounter), zobristHash(other.zobristHash), prevMove(other.prevMove) {
+			: zobristHash(other.zobristHash), fiftyMoveCounter(other.fiftyMoveCounter),  prevMove(other.prevMove),
+				capturedPiece(other.capturedPiece), enPassantSquare(other.enPassantSquare), cr(other.cr) {
 		}
 
 		BoardState& operator=(const BoardState& other) {
+			this->zobristHash = other.zobristHash;
+			this->fiftyMoveCounter = other.fiftyMoveCounter;
+			this->prevMove = other.prevMove;
 			this->capturedPiece = other.capturedPiece;
 			this->enPassantSquare = other.enPassantSquare;
 			this->cr = other.cr;
-			this->fiftyMoveCounter = other.fiftyMoveCounter;
-			this->zobristHash = other.zobristHash;
-			this->prevMove = other.prevMove;
+
 			return *this;
 		}
 
 		BoardState& operator=(BoardState&& other) noexcept {
+			this->zobristHash = other.zobristHash;
+			this->fiftyMoveCounter = other.fiftyMoveCounter;
+			this->prevMove = other.prevMove;
 			this->capturedPiece = other.capturedPiece;
 			this->enPassantSquare = other.enPassantSquare;
 			this->cr = other.cr;
-			this->fiftyMoveCounter = other.fiftyMoveCounter;
-			this->zobristHash = other.zobristHash;
-			this->prevMove = other.prevMove;
 			return *this;
 		}
 	};

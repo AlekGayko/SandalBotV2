@@ -26,6 +26,17 @@ namespace SandalBot {
 	constexpr PointValue rookSafeBonus{ 250 };
 	constexpr PointValue safeBonus{ 175 };
 
+	void MoveGen::addMove(Square from, Square to, Move::Flag flag) {
+		Move move = Move(from, to, flag);
+
+		if (move == ttMove)
+			return;
+		else if (stage == MAIN_QUIET_INIT
+			&& (move == killerMoves[0] || move == killerMoves[1]))
+			return;
+		(endMoves++)->move = std::move(move);
+	}
+
 	template <MoveGen::GenType Type>
 	void MoveGen::evaluateMoves() {
 		auto start{ curr };
@@ -165,7 +176,8 @@ namespace SandalBot {
 			stage++;
 			goto start;
 		case MAIN_CAPTURES:
-			if (!(move = selectMove()).isNull() && move != killerMoves[0] && move != killerMoves[1]) {
+			if (!(move = selectMove()).isNull()) {
+				recentStage = stage;
 				return move;
 			} else {
 				stage++;
@@ -173,18 +185,23 @@ namespace SandalBot {
 			}
 		case Q_CAPTURES:
 			if (!(move = selectMove()).isNull()) {
+				recentStage = stage;
 				return move;
 			} else {
 				stage++;
 				goto start;
 			}
 		case KILLERS:
-			if (endKiller > currKiller && !(move = *(currKiller++)).isNull() && !board->isCapture(move) && board->pseudolegal(move)) {
-				return move;
-			} else {
-				stage++;
-				goto start;
+			while (currKiller < endKiller) {
+				move = *(currKiller++);
+				if (!move.isNull() && move != ttMove
+					&& !board->isCapture(move) && board->pseudolegal(move)) {
+					recentStage = KILLERS;
+					return move;
+				}
 			}
+			stage++;
+			goto start;
 		case MAIN_QUIET_INIT:
 			generate<QUIETS>();
 			evaluateMoves<QUIETS>();
@@ -192,16 +209,19 @@ namespace SandalBot {
 			stage++;
 			goto start;
 		case MAIN_QUIETS:
-			if (!(move = selectMove()).isNull())
+			if (!(move = selectMove()).isNull()) {
+				recentStage = stage;
 				return move;
-			else
+			} else {
 				stage++;
-			goto start;
+				goto start;
+			}
 		case Q_CHECKS_INIT:
 			generate<QUIET_CHECKS>();
 			stage++;
 			goto start;
 		case Q_CHECKS:
+			recentStage = stage;
 			move = selectMove();
 			return move;
 		case EVASIONS_INIT:
@@ -211,6 +231,7 @@ namespace SandalBot {
 			stage++;
 			goto start;
 		case EVASION_MOVES:
+			recentStage = stage;
 			return selectMove();
 		}
 		
@@ -377,11 +398,15 @@ namespace SandalBot {
 
 		// If king can castle, generate moves
 		if (Type == QUIETS && isEmpty(board->checkBB()) && (crMask & board->state->cr) != NO_RIGHTS) {
-			if (canShortCastle(Us, board->state->cr) && isEmpty(emptyShortCastleSQ[Us] & board->typesBB[ALL_PIECES])) {
+			if (from == (Us == WHITE ? E1 : E8) && canShortCastle(Us, board->state->cr)
+				&& board->squares[Us == WHITE ? H1 : H8] == makePiece(ROOK, Us)
+				&& isEmpty(emptyShortCastleSQ[Us] & board->typesBB[ALL_PIECES])) {
 				addMove(from, from + EAST + EAST, Move::Flag::CASTLE);
 			}
 
-			if (canLongCastle(Us, board->state->cr) && isEmpty(emptyLongCastleSQ[Us] & board->typesBB[ALL_PIECES])) {
+			if (from == (Us == WHITE ? E1 : E8) && canLongCastle(Us, board->state->cr)
+				&& board->squares[Us == WHITE ? A1 : A8] == makePiece(ROOK, Us)
+				&& isEmpty(emptyLongCastleSQ[Us] & board->typesBB[ALL_PIECES])) {
 				addMove(from, from + WEST + WEST, Move::Flag::CASTLE);
 			}
 		}
