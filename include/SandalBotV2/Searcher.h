@@ -17,7 +17,6 @@
 #include <mutex>
 
 namespace SandalBot {
-
 	// Searcher is responsible for searching game tree of chess positions, and encapsulates
 	// the algorithmic design of the bot. Supports asynchronous searching, and synchronous
 	// searching.
@@ -29,18 +28,6 @@ namespace SandalBot {
 			Killer kMove;
 		};
 	public:
-		Evaluator evaluator{};
-
-		Searcher() {};
-		Searcher(Board* board);
-		~Searcher() {}
-		Move startSearch(bool isTimed, int moveTimeMs = 0);
-		void endSearch();
-		int eval();
-		uint64_t perft(int depth);
-		void clearHash();
-		void changeHashSize(int sizeMB);
-	private:
 		// SearchStatistics encapsulates the statistics from a search iteration
 		struct SearchStatistics {
 			Move bestMove{}; // Best found move
@@ -56,6 +43,18 @@ namespace SandalBot {
 			void print(Searcher* searcher);
 		};
 
+		Evaluator evaluator{};
+
+		Searcher() {};
+		Searcher(Board* board);
+		~Searcher() {}
+		SearchStatistics startSearch(bool isTimed, int moveTimeMs = 0);
+		void endSearch();
+		int eval();
+		uint64_t perft(int depth);
+		void clearHash();
+		void changeHashSize(int sizeMB);
+	private:
 		SearchStatistics stats{}; // Statistics of most recent search
 
 		std::atomic<bool> cancelSearch{ false }; // Atomic boolean indicates if search has been cancelled

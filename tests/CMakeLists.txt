@@ -22,5 +22,3 @@ target_link_libraries(UnitTests
 )
 
 target_compile_definitions(UnitTests PRIVATE TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/")
-
-add_test(NAME AllTests COMMAND UnitTests)

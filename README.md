@@ -47,13 +47,13 @@ cmake -S . -B build -DBUILD_TESTING=OFF -DBUILD_BENCHMARKS=OFF -DCMAKE_BUILD_TYP
 
 - Replace 'Release' with 'Debug' as needed.
 
-#### Windows (Visual Studio 2022 example)
+#### Windows (Visual Studio 18 2026 example)
 
 ```powershell
-cmake -S . -B build -G "Visual Studio 17 2022" -DBUILD_TESTING=OFF -DBUILD_BENCHMARKS=OFF
+cmake -S . -B build -G "Visual Studio 18 2026" -DBUILD_TESTING=OFF -DBUILD_BENCHMARKS=OFF
 ```
 
-- Replace `Visual Studio 17 2022` with another Visual Studio version if necessary.
+- Replace `Visual Studio 18 2026` with another Visual Studio version if necessary.
 
 ---
 
@@ -70,13 +70,13 @@ Build the project with:
 #### Linux
 
 ```bash
-cmake --build build
+cmake --build build --parallel
 ```
 
 #### Windows
 
 ```powershell
-cmake --build build --config Release
+cmake --build build --config Release --parallel
 ```
 
 *You can replace `Release` with `Debug`.*

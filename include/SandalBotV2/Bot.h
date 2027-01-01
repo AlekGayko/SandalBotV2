@@ -19,8 +19,8 @@ namespace SandalBot {
 
 		void setPosition(std::string_view FEN);
 		void makeMove(std::string movestr);
-		std::optional<Move> generateMove(int moveTimeMs);
-		std::optional<Move> go();
+		std::optional<Searcher::SearchStatistics> generateMove(int moveTimeMs);
+		std::optional<Searcher::SearchStatistics> go();
 		int eval();
 		void stopSearching();
 		uint64_t perft(int depth);

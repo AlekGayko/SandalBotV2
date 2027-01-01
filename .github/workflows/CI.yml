@@ -1,0 +1,116 @@
+name: CI Tests
+on:
+  pull_request:
+    branches: [ master ]
+  push:
+    branches: [ master ]
+  workflow_dispatch:
+
+jobs:    
+  build:
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Vcpkg Cache
+      uses: actions/cache@v4
+      id: vcpkg-cache
+      with:
+        path: |
+          vcpkg/
+          ~/.cache/vcpkg/archives
+        key: ${{ runner.os }}-vcpkg-${{ hashFiles('vcpkg.json', 'scripts/setup_vcpkg.sh') }}
+
+    - name: Download vcpkg
+      if: steps.vcpkg-cache.outputs.cache-hit != 'true'
+      run: |
+        chmod +x ./scripts/setup_vcpkg.sh
+        ./scripts/setup_vcpkg.sh
+
+    - name: ccache
+      uses: hendrikmuhs/ccache-action@v1.2
+      with:
+        key: ${{ runner.os }}-ccache
+    
+    - name: Setup Build
+      run: >
+        cmake -S . -B build -DBUILD_TESTING=ON 
+        -DBUILD_BENCHMARKS=OFF -DCMAKE_BUILD_TYPE=Release
+        -DCMAKE_C_COMPILER_LAUNCHER=ccache
+        -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+    
+    - name: Build Engine and Tests
+      run: >
+        cmake --build build --parallel
+
+    - name: Upload Build
+      uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: sandalbot-build
+        path: build/
+        retention-days: 1
+
+  unit_tests:
+    if: github.event_name == 'pull_request'
+    needs: build
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Download Build
+      uses: actions/download-artifact@v4
+      with:
+        name: sandalbot-build
+        path: build/
+
+    - name: Give Build Permissions
+      run: >
+        chmod +x ./build/tests/UnitTests
+    
+    - name: Tests
+      run: >
+        ctest --test-dir build/tests -j 4 -E PerftTest --output-on-failure
+
+    - name: Upload Test Logs
+      uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: unittestlogs
+        path: build/tests/Testing/Temporary/LastTest.log
+        retention-days: 30
+
+  perft_tests:
+    if: github.event_name == 'pull_request'
+    needs: build
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Download Build
+      uses: actions/download-artifact@v4
+      with:
+        name: sandalbot-build
+        path: build/
+
+    - name: Give Build Permissions
+      run: |
+        chmod +x ./build/tests/UnitTests
+    
+    - name: Tests
+      run: >
+        ctest --test-dir build/tests -j 8 -R PerftTest --output-on-failure
+
+    - name: Upload Test Logs
+      uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: perfttestlogs
+        path: build/tests/Testing/Temporary/LastTest.log
+        retention-days: 30
