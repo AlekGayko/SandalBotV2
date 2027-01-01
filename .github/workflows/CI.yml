@@ -5,12 +5,39 @@ on:
   workflow_dispatch:
 
 jobs:
+  build-cache:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    outputs:
+      cache-hit: ${{ steps.cache-check.outputs.cache-hit }}
+
+    steps:
+    - uses: actions/checkout@v4
+    - name: Cache build
+      uses: actions/cache/restore@v4
+      id: cache-check
+      with:
+        path: build/
+        key: ${{ runner.os }}-build-${{ hashFiles('src/**', 'tests/**', 'include/**') }}
+        lookup-only: true
+
   build:
+    needs: build-cache
+    if: needs.build-cache.outputs.cache-hit != true
     timeout-minutes: 10
     runs-on: ubuntu-latest
 
     steps:
     - uses: actions/checkout@v4
+    
+    # Cache save + use previous build files to shorten compilation time
+    - name: Build Cache
+      uses: actions/cache@v5
+      if: ${{ !cancelled() }}
+      with:
+        path: build/
+        key: ${{ runner.os }}-build-${{ hashFiles('src/**', 'tests/**', 'include/**') }}
+        restore-keys: ${{ runner.os }}-build-
 
     - name: Setup Dependencies
       run: |
@@ -26,14 +53,6 @@ jobs:
       run: >
         cmake --build build
 
-    - name: Save Build
-      uses: actions/upload-artifact@v4
-      if: ${{ !cancelled() }}
-      with:
-        name: engine-build
-        path: build
-        retention-days: 30
-
   unit_tests:
     needs: build
     timeout-minutes: 20
@@ -43,10 +62,14 @@ jobs:
     - uses: actions/checkout@v4
     
     - name: Get Build
-      uses: actions/download-artifact@v4
+      uses: actions/cache/restore@v4
       with:
-        name: engine-build
-        path: ./build
+        path: build/
+        key: ${{ runner.os }}-build-${{ hashFiles('src/**', 'tests/**', 'include/**') }}
+
+    - name: Give Build Permissions
+      run: >
+        chmod +x ./build
     
     - name: Tests
       run: >
@@ -69,10 +92,10 @@ jobs:
     - uses: actions/checkout@v4
 
     - name: Get Build
-      uses: actions/download-artifact@v4
+      uses: actions/cache/restore@v4
       with:
-        name: engine-build
-        path: ./build
+        path: build/
+        key: ${{ runner.os }}-build-${{ hashFiles('src/**', 'tests/**', 'include/**') }}
     
     - name: Setup Build
       run: >
@@ -82,6 +105,10 @@ jobs:
     - name: Build Engine and Tests
       run: >
         cmake --build build
+
+    - name: Give Build Permissions
+      run: >
+        chmod +x ./build
     
     - name: Tests
       run: >
