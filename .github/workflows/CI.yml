@@ -6,26 +6,43 @@ on:
     branches: [ master ]
   workflow_dispatch:
 
-jobs:   
+jobs:
+  build-vcpkg:
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vcpkg Cache
+        uses: actions/cache@v4
+        id: cache-check
+        with:
+          path: |
+            vcpkg/
+            vcpkg_installed/
+          key: ${{ runner.os }}-vcpkg-${{ hashFiles('vcpkg.json', 'scripts/setup_vcpkg.sh') }}
+
+      - name: Download vcpkg
+        if: steps.cache-check.outputs.cache-hit != 'true'
+        run: |
+          chmod +x ./scripts/setup_vcpkg.sh
+          ./scripts/setup_vcpkg.sh
+
   build:
+    needs: build-vcpkg
     timeout-minutes: 10
     runs-on: ubuntu-latest
 
     steps:
     - uses: actions/checkout@v4
     
-    - name: Vcpkg Cache
+    - name: Get vcpkg
       uses: actions/cache@v4
-      id: vcpkg-cache-check
       with:
-        path: vcpkg/
-        key: ${{ runner.os }}-vcpkg
-
-    - name: Download vcpkg
-      if: steps.vcpkg-cache-check.outputs.cache-hit != 'true'
-      run: |
-        chmod +x ./scripts/setup_vcpkg.sh
-        ./scripts/setup_vcpkg.sh
+        path: |
+          vcpkg/
+          vcpkg_installed/
+        key: ${{ runner.os }}-vcpkg-${{ hashFiles('vcpkg.json', 'scripts/setup_vcpkg.sh') }}
 
     - name: Build Cache
       uses: hendrikmuhs/ccache-action@v1.2
@@ -38,12 +55,10 @@ jobs:
         -DBUILD_BENCHMARKS=OFF -DCMAKE_BUILD_TYPE=Release
         -DCMAKE_C_COMPILER_LAUNCHER=ccache
         -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-
+    
     - name: Build Engine and Tests
       run: >
         cmake --build build --parallel
-
-    - run: ccache -s
 
     - name: Upload Build
       uses: actions/upload-artifact@v4
