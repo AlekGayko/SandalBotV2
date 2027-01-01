@@ -39,7 +39,6 @@ jobs:
       with:
         path: |
           vcpkg/
-          ~/.cache/vcpkg/archives
         key: ${{ runner.os }}-vcpkg
 
     - name: Build Cache
