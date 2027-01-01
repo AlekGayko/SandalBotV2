@@ -98,19 +98,19 @@ namespace SandalBot {
     }
 
     // Generate move within allotted time in milliseconds
-    std::optional<Move> Bot::generateMove(int moveTimeMs) {
-        Move bestMove = searcher->startSearch(true, moveTimeMs); // Generate move
+    std::optional<Searcher::SearchStatistics> Bot::generateMove(int moveTimeMs) {
+        Searcher::SearchStatistics stats = searcher->startSearch(true, moveTimeMs); // Generate move
 
         // If move is essentially null, either error, illegal position, or could not find move in time frame
-        if (bestMove.isNull()) {
+        if (stats.bestMove.isNull()) {
             return std::nullopt;
         }
 
-        return bestMove;
+        return stats;
     }
 
     // Search position asynchronously
-    std::optional<Move> Bot::go() {
+    std::optional<Searcher::SearchStatistics> Bot::go() {
         return searcher->startSearch(false);
     }
 

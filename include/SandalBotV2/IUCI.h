@@ -28,7 +28,7 @@ namespace SandalBot {
 	private:
 		Bot* bot{ nullptr };
 		OptionHandler* optionHandler{ nullptr };
-		std::future<std::optional<Move>> goFuture{}; // Thread for asynchronous searching
+		std::future<std::optional<Searcher::SearchStatistics>> goFuture{}; // Thread for asynchronous searching
 		// Label arrays contain key words for specific commands to aid parsing commands
 		const std::array<std::string_view, 3> positionLabels { "position"sv, "fen"sv, "moves"sv };
 		const std::array<std::string_view, 8> goLabels { "go"sv, "movetime"sv, "wtime"sv, "btime"sv, "winc"sv, "binc"sv, "movestogo"sv, "perft"sv };
@@ -42,7 +42,7 @@ namespace SandalBot {
 		void beginningMessage();
 		void emptyLogs();
 		bool isFutureRunning() { return goFuture.valid() && goFuture.wait_for(std::chrono::seconds(0)) != std::future_status::ready; }
-		void displayBestMove(std::optional<Move> move);
+		void displayBestMove(std::optional<Searcher::SearchStatistics> move);
 
 		void newGame();
 		void stop();

@@ -1,0 +1,91 @@
+name: CI Tests
+on:
+  pull_request:
+    branches: [ master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Setup Build
+      run: >
+        cmake -S . -B build -DBUILD_TESTING=ON 
+        -DBUILD_BENCHMARKS=OFF -DCMAKE_BUILD_TYPE=Release
+
+    - name: Build Engine and Tests
+      run: >
+        cmake --build build
+
+    - name: Save Build
+      uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: engine-build
+        path: build
+        retention-days: 30
+
+  unit_tests:
+    needs: build
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Get Build
+      uses: actions/download-artifact@v4
+      with:
+        name: engine-build
+        path: ./build
+    
+    - name: Tests
+      run: >
+        ctest --test-dir build/tests -j 4 -E PerftTest
+
+    - name: Upload Test Logs
+      uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: unittestlogs
+        path: build/tests/Testing/Temporary/LastTest.log
+        retention-days: 30
+
+  perft_tests:
+    needs: build
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Get Build
+      uses: actions/download-artifact@v4
+      with:
+        name: engine-build
+        path: ./build
+    
+    - name: Setup Build
+      run: >
+        cmake -S . -B build -DBUILD_TESTING=ON 
+        -DBUILD_BENCHMARKS=OFF -DCMAKE_BUILD_TYPE=Release
+
+    - name: Build Engine and Tests
+      run: >
+        cmake --build build
+    
+    - name: Tests
+      run: >
+        ctest --test-dir build/tests -j 8 -R PerftTest
+
+    - name: Upload Test Logs
+      uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: perfttestlogs
+        path: build/tests/Testing/Temporary/LastTest.log
+        retention-days: 30

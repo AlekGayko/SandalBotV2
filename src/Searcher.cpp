@@ -200,10 +200,11 @@ namespace SandalBot {
 			return SCORE_NULL;
 		}
 
+		if (ss->ply > stats.seldepth)
+			stats.seldepth = ss->ply;
+
 		// If maximum depth is achieved, perform quiescence search
 		if (depth <= 0) {
-			if (ss->ply > stats.seldepth)
-				stats.seldepth = ss->ply;
 			return quiescenceSearch(ss, alpha, beta, 0);
 		}
 
@@ -410,7 +411,7 @@ namespace SandalBot {
 	}
 
 	// Starts the search on separate thread until time limit up
-	Move Searcher::startSearch(bool isTimed, int moveTimeMs) {
+	Searcher::SearchStatistics Searcher::startSearch(bool isTimed, int moveTimeMs) {
 		cancelSearch.store(false);
 		searchCompleted.store(false);
 		unique_lock<mutex> lock{ searchMutex }; // Lock for searchStop
@@ -431,7 +432,7 @@ namespace SandalBot {
 
 		searchThread.join();
 
-		return bestMove;
+		return stats;
 	}
 
 	// Cancels search

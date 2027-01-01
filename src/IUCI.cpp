@@ -27,9 +27,9 @@ namespace SandalBot {
 		logs.close();
 	}
 
-	void IUCI::displayBestMove(std::optional<Move> move) {
-		if (move != std::nullopt) {
-			respond("bestmove " + move.value().uciStr());
+	void IUCI::displayBestMove(std::optional<Searcher::SearchStatistics> stats) {
+		if (stats != std::nullopt) {
+			respond("bestmove " + stats.value().bestMove.uciStr());
 		}
 	}
 	
@@ -90,7 +90,7 @@ namespace SandalBot {
 		if (goFuture.valid()) {
 			bot->stopSearching();
 			goFuture.wait_for(std::chrono::milliseconds(100));
-			std::optional<Move> bestMove = goFuture.get();
+			std::optional<Searcher::SearchStatistics> bestMove = goFuture.get();
 			displayBestMove(bestMove);
 		}
 	}
@@ -132,8 +132,8 @@ namespace SandalBot {
 		// Search position for movetime milliseconds
 		else if (StringUtil::contains(command, "movetime")) {
 			int moveTimeMs = getLabelledValueInt(command, "movetime", goLabels); // Extract movetime number
-			std::optional<Move> bestMove = bot->generateMove(moveTimeMs); // Search position
-			displayBestMove(bestMove);
+			std::optional<Searcher::SearchStatistics> stats = bot->generateMove(moveTimeMs); // Search position
+			displayBestMove(stats);
 		} 
 		// Perft test, accepts user specified depth
 		else if (StringUtil::contains(command, "perft")) {
@@ -159,8 +159,8 @@ namespace SandalBot {
 			int thinkTime = bot->chooseMoveTime(timeRemainingWhiteMs, timeRemainingBlackMs, incrementWhiteMs, incrementBlackMs);
 			string str = "Thinking for: " + to_string(thinkTime);
 			respond(str + " ms.");
-			std::optional<Move> bestMove = bot->generateMove(thinkTime); // Get move
-			displayBestMove(bestMove);
+			std::optional<Searcher::SearchStatistics> stats = bot->generateMove(thinkTime); // Get move
+			displayBestMove(stats);
 		}
 
 	}
