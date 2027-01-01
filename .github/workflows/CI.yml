@@ -2,6 +2,8 @@ name: CI Tests
 on:
   pull_request:
     branches: [ master ]
+  push:
+    branches: [ master ]
   workflow_dispatch:
 
 jobs:
@@ -35,7 +37,9 @@ jobs:
     - name: Get vcpkg
       uses: actions/cache/restore@v4
       with:
-        path: vcpkg/
+        path: |
+          ${{ github.workspace }}/vcpkg
+          ~/.cache/vcpkg/archives
         key: ${{ runner.os }}-vcpkg
 
     - name: Build Cache
@@ -65,6 +69,7 @@ jobs:
         retention-days: 1
 
   unit_tests:
+    if: github.event_name == 'pull_request'
     needs: build
     timeout-minutes: 20
     runs-on: ubuntu-latest
@@ -95,6 +100,7 @@ jobs:
         retention-days: 30
 
   perft_tests:
+    if: github.event_name == 'pull_request'
     needs: build
     timeout-minutes: 30
     runs-on: ubuntu-latest
