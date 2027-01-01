@@ -6,40 +6,26 @@ on:
     branches: [ master ]
   workflow_dispatch:
 
-jobs:
-  build-vcpkg:
-    timeout-minutes: 20
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Vcpkg Cache
-        uses: actions/cache@v4
-        id: cache-check
-        with:
-          path: vcpkg/
-          key: ${{ runner.os }}-vcpkg
-
-      - name: Download vcpkg
-        if: steps.cache-check.outputs.cache-hit != 'true'
-        run: |
-          chmod +x ./scripts/setup_vcpkg.sh
-          ./scripts/setup_vcpkg.sh
-
+jobs:   
   build:
-    needs: build-vcpkg
     timeout-minutes: 10
     runs-on: ubuntu-latest
 
     steps:
     - uses: actions/checkout@v4
     
-    - name: Get vcpkg
-      uses: actions/cache/restore@v4
+    - name: Vcpkg Cache
+      uses: actions/cache@v4
+      id: vcpkg-cache-check
       with:
-        path: |
-          vcpkg/
+        path: vcpkg/
         key: ${{ runner.os }}-vcpkg
+
+    - name: Download vcpkg
+      if: steps.vcpkg-cache-check.outputs.cache-hit != 'true'
+      run: |
+        chmod +x ./scripts/setup_vcpkg.sh
+        ./scripts/setup_vcpkg.sh
 
     - name: Build Cache
       uses: hendrikmuhs/ccache-action@v1.2
@@ -84,7 +70,7 @@ jobs:
 
     - name: Give Build Permissions
       run: >
-        chmod +x ./build
+        chmod +x ./build/tests/UnitTests
     
     - name: Tests
       run: >
@@ -114,8 +100,8 @@ jobs:
         path: build/
 
     - name: Give Build Permissions
-      run: >
-        chmod +x ./build
+      run: |
+        chmod +x ./build/tests/UnitTests
     
     - name: Tests
       run: >
