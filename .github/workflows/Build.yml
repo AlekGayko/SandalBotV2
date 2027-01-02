@@ -1,0 +1,59 @@
+name: Build Engine
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    timeout-minutes: 10
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Vcpkg Cache
+        uses: actions/cache@v4
+        id: vcpkg-cache
+        with:
+          path: |
+            vcpkg/
+            ~/.cache/vcpkg/archives
+          key: ${{ runner.os }}-vcpkg-${{ hashFiles('vcpkg.json', 'scripts/setup_vcpkg.sh') }}
+
+      - name: Download vcpkg Linux
+        if: runner.os == 'Linux' && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        run: |
+          chmod +x ./scripts/setup_vcpkg.sh
+          ./scripts/setup_vcpkg.sh
+
+      - name: Download vcpkg Windows
+        if: runner.os == 'Windows' && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        run: |
+          chmod +x ./scripts/setup_vcpkg.sh
+          ./scripts/setup_vcpkg.sh
+
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ runner.os }}-ccache
+      
+      - name: Setup Build
+        run: >
+          cmake -S . -B build -DBUILD_TESTING=ON 
+          -DBUILD_BENCHMARKS=OFF -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      
+      - name: Build Engine and Tests
+        run: >
+          cmake --build build --parallel
+
+      - name: Upload Build
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: sandalbot-build-${{ runner.os }}
+          path: build/
+          retention-days: 1

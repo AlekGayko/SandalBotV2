@@ -6,8 +6,30 @@ on:
     branches: [ master ]
   workflow_dispatch:
 
-jobs:    
+jobs:   
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      changes: ${{ steps.filter.outputs.changes }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            changes:
+              - 'include/**'
+              - 'src/**'
+              - 'tests/**'
+              - 'CMakeLists.txt'
+              - 'scripts/**'
+              - '.github/workflows/CI.yml'
   build:
+    needs: changes
+    if: needs.changes.outputs.changes == 'true'
     timeout-minutes: 10
     runs-on: ubuntu-latest
 
@@ -56,8 +78,11 @@ jobs:
   unit_tests:
     if: github.event_name == 'pull_request'
     needs: build
-    timeout-minutes: 20
-    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
 
     steps:
     - uses: actions/checkout@v4
@@ -65,22 +90,23 @@ jobs:
     - name: Download Build
       uses: actions/download-artifact@v4
       with:
-        name: sandalbot-build
+        name: sandalbot-build-${{ runner.os }}
         path: build/
 
     - name: Give Build Permissions
+      if: runner.os == 'Linux'
       run: >
         chmod +x ./build/tests/UnitTests
     
     - name: Tests
       run: >
-        ctest --test-dir build/tests -j 4 -E PerftTest --output-on-failure
+        ctest --test-dir build/tests -C Release -j 4 -E PerftTest --output-on-failure
 
     - name: Upload Test Logs
       uses: actions/upload-artifact@v4
       if: ${{ !cancelled() }}
       with:
-        name: unittestlogs
+        name: unittestlogs-${{ runner.os }}
         path: build/tests/Testing/Temporary/LastTest.log
         retention-days: 30
 
@@ -88,7 +114,10 @@ jobs:
     if: github.event_name == 'pull_request'
     needs: build
     timeout-minutes: 30
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
 
     steps:
     - uses: actions/checkout@v4
@@ -96,21 +125,22 @@ jobs:
     - name: Download Build
       uses: actions/download-artifact@v4
       with:
-        name: sandalbot-build
+        name: sandalbot-build-${{ runner.os }}
         path: build/
 
     - name: Give Build Permissions
+      if: runner.os == 'Linux'
       run: |
         chmod +x ./build/tests/UnitTests
     
     - name: Tests
       run: >
-        ctest --test-dir build/tests -j 8 -R PerftTest --output-on-failure
+        ctest --test-dir build/tests -C Release -j 8 -R PerftTest --output-on-failure
 
     - name: Upload Test Logs
       uses: actions/upload-artifact@v4
       if: ${{ !cancelled() }}
       with:
-        name: perfttestlogs
+        name: perfttestlogs-${{ runner.os }}
         path: build/tests/Testing/Temporary/LastTest.log
         retention-days: 30

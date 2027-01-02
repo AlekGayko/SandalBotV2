@@ -1,0 +1,83 @@
+name: Release Builds
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build_linux:
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vcpkg Cache
+        uses: actions/cache@v4
+        id: vcpkg-cache
+        with:
+          path: |
+            vcpkg/
+            ~/.cache/vcpkg/archives
+          key: ${{ runner.os }}-vcpkg-${{ hashFiles('vcpkg.json', 'scripts/setup_vcpkg.sh') }}
+
+      - name: Download vcpkg
+        if: steps.vcpkg-cache.outputs.cache-hit != 'true'
+        run: |
+          chmod +x ./scripts/setup_vcpkg.sh
+          ./scripts/setup_vcpkg.sh
+
+      - name: Setup Build
+        run: >
+          cmake -S . -B build -DBUILD_TESTING=OFF -DBUILD_BENCHMARKS=OFF -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE="${{ github.workspace }}/bin"
+          -DBINARY_OUTPUT_NAME=SandalBotV2-linux-x86-64
+
+      - name: Build Binary
+        run: >
+          cmake --build build --parallel
+
+      - name: Upload Linux Binary
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          gh release upload "${{ github.event.release.tag_name }}" bin/SandalBotV2-linux-x86-64 --clobber
+
+  build_windows:
+    timeout-minutes: 10
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vcpkg Cache
+        uses: actions/cache@v4
+        id: vcpkg-cache
+        with:
+          path: |
+            vcpkg/
+            ~/.cache/vcpkg/archives
+          key: ${{ runner.os }}-vcpkg-${{ hashFiles('vcpkg.json', 'scripts/setup_vcpkg.ps1') }}
+
+      - name: Download vcpkg
+        if: steps.vcpkg-cache.outputs.cache-hit != 'true'
+        run: >
+          ./scripts/setup_vcpkg.ps1
+
+      - name: Setup Build
+        run: >
+          cmake -S . -B build -DBUILD_TESTING=OFF -DBUILD_BENCHMARKS=OFF
+          -DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE="${{ github.workspace }}/bin"
+          -DBINARY_OUTPUT_NAME=SandalBotV2-windows-x86-64
+
+      - name: Build Binary
+        run: >
+          cmake --build build --parallel --config Release
+
+      - name: Upload Windows Binary
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          gh release upload "${{ github.event.release.tag_name }}" bin/SandalBotV2-windows-x86-64.exe --clobber

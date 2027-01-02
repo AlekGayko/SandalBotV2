@@ -47,13 +47,11 @@ cmake -S . -B build -DBUILD_TESTING=OFF -DBUILD_BENCHMARKS=OFF -DCMAKE_BUILD_TYP
 
 - Replace 'Release' with 'Debug' as needed.
 
-#### Windows (Visual Studio 18 2026 example)
+#### Windows
 
 ```powershell
-cmake -S . -B build -G "Visual Studio 18 2026" -DBUILD_TESTING=OFF -DBUILD_BENCHMARKS=OFF
+cmake -S . -B build -DBUILD_TESTING=OFF -DBUILD_BENCHMARKS=OFF
 ```
-
-- Replace `Visual Studio 18 2026` with another Visual Studio version if necessary.
 
 ---
 
@@ -113,28 +111,22 @@ Unit and integration tests are managed via CTest.
 
 #### Linux and Windows
 
-Navigate to the build directory:
-
-```bash
-cd build
-```
-
 List available tests without running them:
 
 ```bash
-ctest -N
+ctest --test-dir build -N
 ```
 
 Run the full test suite:
 
 ```bash
-ctest --output-on-failure
+ctest --test-dir build --output-on-failure
 ```
 
 Run a specific subset or test by name pattern:
 
 ```bash
-ctest -R <TEST_NAME>
+ctest --test-dir build -R <TEST_NAME>
 ```
 
 ---

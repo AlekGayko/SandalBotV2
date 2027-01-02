@@ -12,6 +12,13 @@ add_executable(${PROJECT_NAME}
     ${HEADERS}
 )
 
+# Name executable based on operating system
+if(WIN32)
+    set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME "${PROJECT_NAME}-windows-x86-64")
+elseif(UNIX)
+    set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME "${PROJECT_NAME}-linux-x86-64")
+endif()
+
 target_include_directories(${PROJECT_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/include/${PROJECT_NAME})
 
 source_group("Source Files" FILES ${SOURCES})
